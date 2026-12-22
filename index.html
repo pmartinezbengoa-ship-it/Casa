@@ -67,6 +67,7 @@ input,select{width:100%;min-height:48px;border:1.5px solid var(--line);border-ra
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 8px;padding:2px 20px 6px;scrollbar-width:none}
 .chips button,.seg button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--soft);font-size:15px;font-weight:500}
 .chips [aria-pressed=true],.seg [aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
+.rut button{display:grid;text-align:left;padding:8px 18px;border-radius:16px;line-height:1.3}.rut small{font-size:13px;font-weight:400;opacity:.8}
 .seg{display:flex;gap:4px;background:var(--soft);border-radius:24px;padding:4px;margin-bottom:18px}.seg button{flex:1;padding:0 6px}
 .bal{padding-bottom:18px}.bal strong{display:block;font-size:40px;line-height:1.05;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -129,7 +130,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* Datos. El móvil guarda siempre su copia; si hay casa compartida, sincroniza() la iguala con Supabase. */
 const KEY="casa-v1";
-const vacio=()=>({nombres:["Pedro","Pau"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[],grupos:[]});
+const vacio=()=>({nombres:["Pedro","Pau"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[],grupos:[],rutinas:[]});
 const ejemplos=()=>{const h=hoy(),I=o=>({id:uid(),...o});return{...vacio(),ejemplo:true,
  compra:["Leche","Huevos","Tomates","Café","Papel de cocina"].map(t=>I({t,ok:false})).concat(["Pan","Yogures"].map(t=>I({t,ok:true}))),
  tareas:[I({t:"Poner la lavadora",q:0,f:h,r:"",ok:false}),I({t:"Bajar la basura",q:1,f:h,r:"dia",ok:false}),I({t:"Limpiar el baño",q:2,f:mas(h,2),r:"semana",ok:false}),I({t:"Llamar al fontanero",q:0,f:mas(h,-1),r:"",ok:false}),I({t:"Cambiar las sábanas",q:1,f:mas(h,4),r:"semana",ok:false})],
@@ -142,8 +143,8 @@ let S=cargar(), tab="casa", modo="gastos", filtro="", mes=hoy().slice(0,7), dia=
 
 /* Estado como mapa id -> fila: sirve para comparar, sincronizar y deshacer sin pisar lo del otro móvil */
 const TIPOS=["compra","tareas","gastos","facturas","planes","grupos"];
-const plano=s=>{const m={nombres:JSON.stringify(["nombres",s.nombres])};for(const t of TIPOS)for(const x of s[t])m[x.id]=JSON.stringify([t,x]);return m};
-const deplano=(m,s)=>{const o={...s};for(const t of TIPOS)o[t]=[];for(const k in m){const[t,x]=JSON.parse(m[k]);if(t=="nombres")o.nombres=x;else o[t].push(x)}return o};
+const plano=s=>{const m={nombres:JSON.stringify(["nombres",s.nombres])};for(const t of TIPOS)for(const x of s[t])m[x.id]=JSON.stringify([t,x]);for(const x of s.rutinas||[])m[x.id]=JSON.stringify(["tareas",x]);return m};
+const deplano=(m,s)=>{const o={...s};for(const t of[...TIPOS,"rutinas"])o[t]=[];for(const k in m){const[t,x]=JSON.parse(m[k]);if(t=="nombres")o.nombres=x;else if(x.rut)o.rutinas.push(x);else o[t].push(x)}return o};
 const cambia=(fn,msg,av)=>{const a=plano(S),ej=S.ejemplo;fn();const b=plano(S);guardar();pinta();const n=av&&avisa(av);if(msg)toast(msg,()=>{if(n)noAvises(n);const c=plano(S);for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k]){if(a[k])c[k]=a[k];else delete c[k]}S=deplano(c,{...S,ejemplo:ej});guardar();pinta()})};
 
 /* Casa compartida. La clave publicable puede ser pública: los permisos los pone la base de datos. */
@@ -227,8 +228,21 @@ const ajAvisos=()=>!N_?.casa?"":`<h2 style="font-size:17px">Avisos</h2>`+(activo
 let noAv=false;try{noAv=!!localStorage.getItem("casa-noav")}catch{}
 const pideAvisos=()=>!N_?.casa||noAv||!puede()||activos()||Notification.permission=="denied"||(ios&&!instalada)?"":`<div id="inst"><span>¿Te aviso cuando ${esc(yo===null?"la otra persona":nom(1-yo))} haga algo?</span><span style="display:flex"><button data-a="activa">Activar</button><button data-a="noav" aria-label="Cerrar aviso">${ic("x")}</button></span></div>`;
 
+/* Rutinas: un toque apunta la tarea para hoy y, a su hora, Supabase avisa si sigue sin hacer. Viajan como tareas con "rut". */
+const BASURA={id:"basura",rut:true,t:"Bajar la basura",h:"19:00",p:"¿Habéis bajado la basura?",q:2};
+const ruts=()=>[...(S.rutinas.some(x=>x.id=="basura")?[]:[BASURA]),...S.rutinas.filter(x=>!x.off)];
+const ahora=()=>new Date().toTimeString().slice(0,5);
+const deHoy=id=>S.tareas.find(x=>x.ru==id&&!x.ok&&x.f==hoy());
+const pRut=()=>`<h2>Rutinas <button data-a="edRut">Editar</button></h2><div class="chips rut">${ruts().map(x=>`<button data-a="marca" data-id="${x.id}" aria-pressed="${!!deHoy(x.id)}">${esc(x.t)}<small>${deHoy(x.id)?"Apuntada, ":""}${esc(x.h)}</small></button>`).join("")||'<p class="empty" style="padding:4px 0">Crea una para apuntarla con un toque.</p>'}</div>`;
+const marca=d=>{const x=ruts().find(y=>y.id==d.id);if(!x)return;if(deHoy(x.id))return toast("Ya está apuntada para hoy");const aq=x.q==2?"Os avisaré":x.q===yo?"Te avisaré":"Avisaré a "+nom(x.q);
+ cambia(()=>S.tareas.push({id:uid(),t:x.t,q:x.q,f:hoy(),r:"",h:x.h>ahora()?x.h:"",p:x.p,ru:x.id,ok:false,...autor()}),x.h<=ahora()?`Apuntada. Hoy ya han pasado las ${x.h}, así que no habrá aviso`:!activos()&&x.q!==1-yo?"Apuntada. Activa los avisos en Ajustes para que te llegue":`Apuntada. ${aq} a las ${x.h}`,`ha apuntado: ${x.t}`+(x.h>ahora()?`. Aviso a las ${x.h}`:""))};
+const edRut=()=>abre(`<div class="quien"><h2>Rutinas</h2><p>Al tocar una, se apunta para hoy. Si a su hora sigue sin hacer, llega un aviso.</p>${ruts().map(x=>`<button class="btn alt" data-a="frut" data-id="${x.id}">${esc(x.t)}<span class="amt" style="margin-left:auto">${esc(x.h)}</span></button>`).join("")}<button class="btn" data-a="frut">Nueva rutina</button><button class="link" data-a="cierra">Cerrar</button></div>`);
+function frut(x){const n=!x;x??={t:"",h:"19:00",p:"",q:2};abre(`<form id="frut" novalidate><h2>${n?"Nueva":"Editar"} rutina</h2>${inp("t","Qué hay que hacer",x.t,'autocomplete="off" maxlength="60"')}<div class="g2">${inp("h","Avisar a las",x.h,'type="time"')}${sel("q","A quién",[[2,"Los dos"],...pers()],x.q)}</div>${inp("p","Texto del aviso (opcional)",x.p,'autocomplete="off" maxlength="120" placeholder="Por ejemplo: ¿Habéis regado?"')}<p class="err" id="err" role="alert" hidden></p><button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button>${n?"":`<button type="button" class="btn alt" data-a="borRut" data-id="${x.id}" style="flex:1">Eliminar</button>`}</div></form>`);
+ $("#frut").onsubmit=e=>{e.preventDefault();const o={...x,id:x.id||uid(),rut:true,t:$("#t").value.trim(),h:$("#h").value,p:$("#p").value.trim(),q:+$("#q").value};if(!o.t||!o.h){$("#err").textContent="Pon un nombre y una hora.";$("#err").hidden=false;return}cierra();cambia(()=>S.rutinas=[...S.rutinas.filter(y=>y.id!=o.id),o],"Rutina guardada")}}
+const borRut=d=>{cierra();cambia(()=>{S.rutinas=S.rutinas.filter(x=>x.id!=d.id);if(d.id=="basura")S.rutinas.push({...BASURA,off:true})},"Rutina eliminada")};
+
 /* Filas */
-const fT=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="tarea" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Hecha: ${esc(x.t)}"></button><button class="main" data-a="ed" data-k="tareas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${!x.ok&&x.f&&x.f<hoy()?"late":""}">${[x.f?cuando(x.f):"Sin fecha",x.r?REP[x.r].toLowerCase():"",x.ok&&x.hp!=null?"hecha por "+esc(nom(x.hp)):""].filter(Boolean).join(", ")}</small></button>${who(x.q)}</li>`;
+const fT=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="tarea" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Hecha: ${esc(x.t)}"></button><button class="main" data-a="ed" data-k="tareas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${!x.ok&&x.f&&x.f<hoy()?"late":""}">${[x.f?cuando(x.f):"Sin fecha",x.r?REP[x.r].toLowerCase():"",x.h&&!x.ok?"aviso a las "+esc(x.h):"",x.ok&&x.hp!=null?"hecha por "+esc(nom(x.hp)):""].filter(Boolean).join(", ")}</small></button>${who(x.q)}</li>`;
 const fF=x=>`<li><span class="lead">${ic("factura")}</span><button class="main" data-a="ed" data-k="facturas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${x.f<hoy()?"late":""}">${x.f<hoy()?"Venció: ":"Vence: "}${cuando(x.f).toLowerCase()}, ${eur(x.c)}</small></button><button class="link" data-a="pagar" data-id="${x.id}">Pagar</button></li>`;
 const fP=x=>`<li><span class="lead">${ic("calendario")}</span><button class="main" data-a="ed" data-k="planes" data-id="${x.id}"><b>${esc(x.t)}</b><small>${cuando(x.f)}${x.h?", "+esc(x.h):""}</small></button></li>`;
 const fila={tareas:fT,facturas:fF,planes:fP};
@@ -242,12 +256,12 @@ casa(){const h=hoy(),lim=mas(h,7),T=S.tareas.filter(x=>!x.ok&&x.f&&x.f<=h),B=S.f
  const xy=[[74,90],[186,90],[74,166],[186,166]];
  $("#head").innerHTML=top_(F(h,{weekday:"long",day:"numeric",month:"long"}))+`<svg id="house" viewBox="0 0 360 244"><path d="M-900 244V226H-60Q30 192 90 212t270-6q60 4 100 20h900v18z" fill="var(--hill)"/><path d="M262 26h22v40l-22-14z" fill="var(--roof)"/><path d="M60 72h240v172H60z" fill="var(--wall)"/><path d="M174 9q6-5 12 0l134 62q6 7-3 7H43q-9 0-3-7z" fill="var(--roof)"/>
  ${n.map(([k,l,c,s],i)=>{const[x,y]=xy[i],on=c>0,q=on?"#27332b":"var(--mute)";return`<g role="button" tabindex="0" data-a="ir" data-t="${k}" aria-label="${l}: ${c} ${s}"><rect x="${x}" y="${y}" width="100" height="68" rx="10" fill="${on?"var(--lit)":"var(--off)"}"/><text x="${x+50}" y="${y+28}" font-size="23" font-weight="500" fill="${q}">${c}</text><text x="${x+50}" y="${y+44}" font-size="13.5" font-weight="600" fill="${q}">${l}</text><text x="${x+50}" y="${y+59}" font-size="12.5" fill="${q}">${s}</text></g>`}).join("")}</svg>`;
- return (instala()||pideAvisos())+`<h2>Hoy</h2>`+ul([...T.sort((a,b)=>(yo!==null&&(a.q==1-yo)-(b.q==1-yo))||porF(a,b)).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
+ return (instala()||pideAvisos())+`<h2>Hoy</h2>`+ul([...T.sort((a,b)=>(yo!==null&&(a.q==1-yo)-(b.q==1-yo))||porF(a,b)).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+pRut()+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
 compra(){$("#head").innerHTML=top_("Compra");const a=S.compra.filter(x=>!x.ok),b=S.compra.filter(x=>x.ok);
  const li=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="compra" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Comprado: ${esc(x.t)}"></button><button class="main" data-a="compra" data-id="${x.id}"><b>${esc(x.t)}</b>${yo!==null&&x.por===1-yo&&!x.ok?`<small>Lo pide ${esc(nom(x.por))}</small>`:""}</button><button class="ico" data-a="borra" data-k="compra" data-id="${x.id}" aria-label="Quitar ${esc(x.t)}">${ic("x")}</button></li>`;
  return`<form class="add" id="fcompra"><input id="ncompra" placeholder="Añadir, por ejemplo: arroz, aceite" aria-label="Añadir a la compra" autocomplete="off" enterkeyhint="done"><button class="btn">Añadir</button></form><h2>Por comprar</h2>`+ul(a.map(li),"La lista está vacía.")+(b.length?`<h2>En el carro <button data-a="limpia">Quitar comprados</button></h2>${ul(b.map(li))}`:"")},
 tareas(){$("#head").innerHTML=top_("Tareas");const ok=x=>filtro===""||x.q==filtro||x.q==2,a=S.tareas.filter(x=>!x.ok&&ok(x)).sort(porF),b=S.tareas.filter(x=>x.ok&&ok(x)).slice(-10).reverse();
- return`<div class="chips">${[["","Todas"],...(yo==1?[1,0]:[0,1]).map(q=>[String(q),q===yo?"Las mías":nom(q)])].map(([v,l])=>`<button data-a="filtro" data-v="${v}" aria-pressed="${filtro===v}">${esc(l)}</button>`).join("")}</div>`+ul(a.map(fT),"No hay tareas pendientes.")+(b.length?`<h2>Hechas</h2>${ul(b.map(fT))}`:"")+fab("tareas","Tarea")},
+ return`<div class="chips">${[["","Todas"],...(yo==1?[1,0]:[0,1]).map(q=>[String(q),q===yo?"Las mías":nom(q)])].map(([v,l])=>`<button data-a="filtro" data-v="${v}" aria-pressed="${filtro===v}">${esc(l)}</button>`).join("")}</div>`+ul(a.map(fT),"No hay tareas pendientes.")+pRut()+(b.length?`<h2>Hechas</h2>${ul(b.map(fT))}`:"")+fab("tareas","Tarea")},
 gastos(){if(grupo&&!S.grupos.some(x=>x.id==grupo))grupo="";const L=delG(),s=saldo(L);
  $("#head").innerHTML=top_(modo=="facturas"?"Facturas":"Gastos")+(modo=="facturas"?"":`<div class="bal"><p>${deuda(s)}</p><strong>${eur(Math.abs(s))}</strong></div>`);
  const seg=`<div class="seg">${[["gastos","Gastos"],["facturas","Facturas"]].map(([v,l])=>`<button data-a="modo" data-v="${v}" aria-pressed="${modo==v}">${l}</button>`).join("")}</div>`;
@@ -276,7 +290,7 @@ const N={tareas:["tarea","Qué hay que hacer"],gastos:["gasto","En qué"],factur
 const abre=h=>{$("#dlg").innerHTML=h;if(!$("#dlg").open)$("#dlg").showModal()}, cierra=()=>$("#dlg").close();
 function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:yo??0,f:k=="planes"?dia:hoy(),r:k=="facturas"?"mes":"",para:2,c:"",h:"",...(k=="gastos"?{g:grupo,k:"Supermercado"}:{})};
  const din=inp("c","Importe en euros",x.c===""?"":num(x.c),'inputmode="decimal" autocomplete="off" required');
- const c={tareas:()=>sel("q","Quién la hace",[...pers(),[2,"Los dos"]],x.q)+`<div class="g2">${inp("f","Para cuándo",x.f,'type="date"')}${sel("r","Repetir",reps(["","dia","semana","mes"]),x.r)}</div>`,
+ const c={tareas:()=>sel("q","Quién la hace",[...pers(),[2,"Los dos"]],x.q)+`<div class="g2">${inp("f","Para cuándo",x.f,'type="date"')}${inp("h","Avisar a las (opcional)",x.h||"",'type="time"')}</div>`+sel("r","Repetir",reps(["","dia","semana","mes"]),x.r),
  gastos:()=>x.liq?din+`<div class="g2">${sel("q","Quién paga",pers(),x.q)}${inp("f","Fecha",x.f,'type="date" required')}</div>`:din+`<div class="g2">${sel("q","Quién ha pagado",pers(),x.q)}${sel("para","Reparto",[[2,"A medias"],[3,"Otro reparto"],[0,"Todo de "+nom(0)],[1,"Todo de "+nom(1)]],x.para)}</div><div id="pp" ${x.para==3?"":"hidden"}>${inp("p0","Parte de "+esc(nom(0))+", en euros o en %",x.para==3?num(x.p0):"",'autocomplete="off" placeholder="Por ejemplo: 20 o 60%"')}</div><div class="g2">${sel("k","Categoría",CAT.map(c=>[c,c]),x.k||"Otros")}${inp("f","Fecha",x.f,'type="date" required')}</div>`+(S.grupos.length?sel("g","Grupo",[["","Casa"],...S.grupos.map(y=>[y.id,y.t])],x.g||""):""),
  facturas:()=>din+`<div class="g2">${inp("f","Vence el",x.f,'type="date" required')}${sel("r","Repetir",reps(["","mes","bimestre","ano"]),x.r)}</div>`,
  planes:()=>`<div class="g2">${inp("f","Día",x.f,'type="date" required')}${inp("h","Hora (opcional)",x.h,'type="time"')}</div>`}[k]();
@@ -288,7 +302,7 @@ function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:yo??0,f:k=="planes"?dia
   for(const i of["f","r","h"])if($("#"+i))o[i]=g(i);for(const i of["q","para"])if($("#"+i))o[i]=+g(i);
   if($("#c")){o.c=cents(g("c"));if(!(o.c>0))return er("Escribe un importe válido, por ejemplo 12,50.")}
   if(k=="gastos"){if(o.liq)o.para=1-o.q;else{o.k=g("k");if($("#g"))o.g=g("g");delete o.p0;if(o.para==3){const v=g("p0"),pc=v.endsWith("%");o.p0=pc?Math.round(o.c*cents(v.slice(0,-1))/1e4):cents(v);if(!(o.p0>=0&&o.p0<=o.c))return er(`La parte de ${nom(0)} tiene que estar entre 0 y ${eur(o.c)}.`)}}}
-  if(k!="tareas"&&!o.f)return er("Elige una fecha.");if(o.r&&!o.f)return er("Para repetirla hace falta una fecha.");
+  if(k!="tareas"&&!o.f)return er("Elige una fecha.");if(o.r&&!o.f)return er("Para repetirla hace falta una fecha.");if(k=="tareas"&&o.h&&!o.f)return er("Para avisar hace falta una fecha.");
   if(o.r&&(o.f!=x.f||!o.a))o.a=dt(o.f).getDate();if(k=="tareas")o.ok=!!x.ok;
   if(k=="planes"){dia=o.f;mes=o.f.slice(0,7)}if(k=="gastos"&&o.f)mesG=o.f.slice(0,7);
   cierra();cambia(()=>{if(n)S[k].push({...o,id:uid(),...autor()});else S[k]=S[k].map(y=>y.id==x.id?o:y)},"",n&&nuevo(k,o))}}
@@ -335,7 +349,7 @@ const A={
  ed:d=>{const x=S[d.k].find(y=>y.id==d.id);if(x)ficha(d.k,x)},nuevo:d=>ficha(d.k),
  borra:d=>{if($("#dlg").open)cierra();cambia(()=>S[d.k]=S[d.k].filter(x=>x.id!=d.id),"Eliminado")},
  pagar:d=>pagar(S.facturas.find(x=>x.id==d.id)),
- pago,grupo:d=>{grupo=d.v;pinta()},nuevoG:()=>fgrupo(),editaG:()=>fgrupo(S.grupos.find(x=>x.id==grupo)),
+ marca,edRut,frut:d=>frut(ruts().find(x=>x.id==d.id)),borRut,pago,grupo:d=>{grupo=d.v;pinta()},nuevoG:()=>fgrupo(),editaG:()=>fgrupo(S.grupos.find(x=>x.id==grupo)),
  borraG:()=>{const id=grupo;cierra();grupo="";cambia(()=>{S.grupos=S.grupos.filter(x=>x.id!=id);S.gastos=S.gastos.filter(g=>g.g!=id)},"Grupo eliminado")},
  mesG:d=>{const[a,m]=mesG.split("-").map(Number);mesG=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);pinta()},
  quien,soy:d=>{const nuevo_=yo===null;soy(+d.v);cierra();pinta();reAvisos();if(nuevo_)bienvenida()},

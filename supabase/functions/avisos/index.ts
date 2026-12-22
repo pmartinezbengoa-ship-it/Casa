@@ -59,10 +59,36 @@ async function cifra(texto: string, p256dh: string, auth: string) {
   return une(sal, new Uint8Array([0, 0, 16, 0, mia.length]), mia, datos);
 }
 
+async function envia(c: any, s: any, texto: string, ttl: number, fallos: string[]) {
+  const r = await fetch(s.endpoint, {
+    method: "POST",
+    redirect: "manual",
+    headers: { TTL: String(ttl), Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", Authorization: `vapid t=${await firma(c, new URL(s.endpoint).origin)}, k=${c.publica}` },
+    body: await cifra(JSON.stringify({ texto }), s.p256dh, s.auth),
+  });
+  if (r.ok) return 1;
+  const m = `${r.status} ${(await r.text()).slice(0, 200)}`;
+  console.error("aviso no entregado", m);
+  fallos.push(m);
+  if (r.status === 404 || r.status === 410) await bd("avisos_caducado", { e: s.endpoint });
+  return 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     const j = await req.json();
+    const fallos: string[] = [];
+    let enviados = 0;
+    // La llama el reloj de la base de datos. No necesita sesión: solo manda lo que toca ahora, y una vez.
+    if (j.accion === "recordar") {
+      const p = await bd("recordatorios_pendientes", {});
+      if (p.length) {
+        const c = await claves();
+        for (const s of p) try { enviados += await envia(c, s, s.texto, 7200, fallos); } catch (e) { console.error(e); }
+      }
+      return responde({ enviados });
+    }
     const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: req.headers.get("apikey") ?? "", Authorization: req.headers.get("Authorization") ?? "" } });
     if (!u.ok) return responde({ error: "sin sesión" }, 401);
     const yo = (await u.json()).id;
@@ -73,23 +99,7 @@ Deno.serve(async (req) => {
     if (!textos.length) return responde({ error: "vacío" }, 400);
     const a = await bd("avisos_para", { u: yo, casa: j.casa, de: j.de });
     if (!a) return responde({ error: "no es tu casa" }, 403);
-    const fallos: string[] = [];
-    let enviados = 0;
-    for (const s of a) {
-      const r = await fetch(s.endpoint, {
-        method: "POST",
-        redirect: "manual",
-        headers: { TTL: "86400", Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", Authorization: `vapid t=${await firma(c, new URL(s.endpoint).origin)}, k=${c.publica}` },
-        body: await cifra(JSON.stringify({ texto: textos.join("\n") }), s.p256dh, s.auth),
-      });
-      if (r.ok) enviados++;
-      else {
-        const m = `${r.status} ${(await r.text()).slice(0, 200)}`;
-        console.error("aviso no entregado", m);
-        fallos.push(m);
-        if (r.status === 404 || r.status === 410) await bd("avisos_caducado", { e: s.endpoint });
-      }
-    }
+    for (const s of a) enviados += await envia(c, s, textos.join("\n"), 86400, fallos);
     return responde({ enviados, fallos });
   } catch (e) {
     console.error(e);
