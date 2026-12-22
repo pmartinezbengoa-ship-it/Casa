@@ -346,6 +346,12 @@ const sigTras=x=>{let f=x.f;do f=sig(f,x.r,x.a);while(f<=hoy());return f};
 addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b){const d={...b.dataset};if(b.closest("#house"))d.desde=1;A[b.dataset.a](d)}else if(e.target==$("#dlg"))cierra()});
 addEventListener("keydown",e=>{const g=e.target.closest?.("#house g");if(g&&(e.key=="Enter"||e.key==" ")){e.preventDefault();A.ir({t:g.dataset.t,desde:1})}});
 addEventListener("submit",e=>{if(e.target.id!="fcompra")return;e.preventDefault();const v=$("#ncompra").value.split(",").map(t=>t.trim()).filter(Boolean);if(v.length){const add=[];cambia(()=>{for(const t of v){const y=S.compra.find(x=>x.t.toLowerCase()==t.toLowerCase());if(y){if(y.ok){delete y.por;Object.assign(y,{ok:false},autor());add.push(y.id)}}else{const id=uid();add.push(id);S.compra.push({id,t,ok:false,...autor()})}}});if(add.length)avisa({add})}$("#ncompra").focus()});
+/* Versión nueva: al abrir o volver a la app compara lo publicado con lo que está en marcha y recarga una vez */
+let mirado=0;const alDia=async()=>{if(enMarco||document.hidden||Date.now()-mirado<6e4)return;mirado=Date.now();
+ try{const r=await fetch("./",{cache:"no-store"});if(!r.ok)return;const t=await r.text();if(!t.includes("</html>")||(t.includes($("body>script").textContent)&&t.includes($("style").textContent)))return;
+  if($("#dlg").open||$("#ncompra")?.value)return void(mirado=0);
+  const k=String(t.length)+t.slice(-900,-700);if(sessionStorage.getItem("casa-v")==k)return;sessionStorage.setItem("casa-v",k);await manda();location.reload()}catch{}};
+document.addEventListener("visibilitychange",alDia);setTimeout(alDia,1500);
 /* Al volver a la app otro día, refresca las fechas */
 let visto=hoy();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visto!=hoy()){visto=dia=hoy();mes=visto.slice(0,7);if(!$("#dlg").open)pinta()}});
 pinta();sincroniza();manda();if(inv)invitado();else if(yo===null)quien();
