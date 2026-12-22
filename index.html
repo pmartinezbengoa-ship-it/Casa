@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Casa en pareja</title>
-<meta name="claude:search" content="App móvil para organizar una casa entre dos: lista de la compra, tareas con responsable, gastos compartidos con saldo, facturas con vencimiento y calendario común. La portada es una casa ilustrada en amarillo cuyas ventanas llevan a cada apartado. También se conoce como organizador del hogar o app de tareas y gastos en pareja.">
-<meta name="theme-color" content="#ffcf33" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#1d1430" media="(prefers-color-scheme:dark)">
+<meta name="claude:search" content="App móvil para organizar una casa entre dos: lista de la compra, tareas con responsable, gastos compartidos con saldo, facturas con vencimiento y calendario común. Diseño minimalista en verde suave; la portada es una casa ilustrada cuyas ventanas llevan a cada apartado. También se conoce como organizador del hogar o app de tareas y gastos en pareja.">
+<meta name="theme-color" content="#e8efe5" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#1c2520" media="(prefers-color-scheme:dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/perros-verde-192.png">
 <link rel="apple-touch-icon" href="icons/perros-verde-180.png">
@@ -14,88 +14,89 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Casa">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
- --sky:light-dark(#ffcf33,#1d1430);--onsky:#241536;--bg:light-dark(#fff,#140e20);--ink:light-dark(#241536,#f4effb);
- --mute:light-dark(#675a78,#b3a6c6);--line:light-dark(#e8e3ee,#33284a);--soft:light-dark(#f5f1f9,#221935);
- --red:light-dark(#cf3517,#ff8a6e);--btn:light-dark(#241536,#ffcf33);--onbtn:light-dark(#fff,#241536);
- --wall:light-dark(#fff8e6,#4a3769);--roof:light-dark(#e2492b,#c93f24);--off:light-dark(#4b3a63,#2a1e42)}
-@media(prefers-color-scheme:dark){:root{--onsky:#f4effb}}
-:root[data-theme=light]{color-scheme:light;--onsky:#241536}:root[data-theme=dark]{color-scheme:dark;--onsky:#f4effb}
+ --sky:light-dark(#e8efe5,#1c2520);--bg:light-dark(#fff,#141916);--ink:light-dark(#27332b,#e8ede7);
+ --mute:light-dark(#647168,#a0ada3);--line:light-dark(#e8ede6,#2a342d);--soft:light-dark(#f1f5ef,#202923);
+ --red:light-dark(#a94f38,#e6a48c);--link:light-dark(#47684e,#a8c4a2);--btn:light-dark(#4d6d54,#a8bfa3);--onbtn:light-dark(#fff,#18201b);
+ --p0:light-dark(#a8bfa3,#a8bfa3);--p1:light-dark(#e3b597,#d9a785);--onp:#27332b;
+ --wall:light-dark(#fff,#2b372f);--roof:light-dark(#a8bfa3,#6f8c71);--hill:light-dark(#d8e4d4,#25312a);--lit:light-dark(#f6ead0,#e9d9b2);--off:light-dark(#eef2ec,#212b25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;overscroll-behavior-y:none;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;overscroll-behavior-y:none;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 h1,h2,p{margin:0}
-header{overflow:hidden;background:var(--sky);color:var(--onsky);padding:calc(16px + env(safe-area-inset-top,0px)) 16px 0}
+header{overflow:hidden;background:var(--sky);color:var(--ink);padding:calc(16px + env(safe-area-inset-top,0px)) 20px 0}
 header>div,main{max-width:680px;margin:0 auto}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px}
-h1{font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
+h1{font-size:27px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
 h1::first-letter{text-transform:uppercase}
 .ico{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:50%}
-svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#house{display:block;width:100%;max-width:460px;margin:0 auto;overflow:visible}
-#house g[role]{cursor:pointer}#house text{font-family:Rubik,system-ui,sans-serif;text-anchor:middle}
-main{padding:20px 16px}
-h2{font-size:19px;font-weight:700;margin:26px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#house{display:block;width:100%;max-width:380px;margin:0 auto;overflow:visible}
+#house g[role]{cursor:pointer}#house text{font-family:Figtree,system-ui,sans-serif;text-anchor:middle}
+main{padding:26px 20px}
+h2{font-size:17px;font-weight:600;margin:32px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 h2:first-child{margin-top:0}
-h2 button,.link{font-size:15px;font-weight:500;color:var(--red);min-height:44px}
+h2 button,.link{font-size:15px;font-weight:500;color:var(--link);min-height:44px}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:60px}
 .chk{width:44px;height:44px;margin-left:-9px;display:grid;place-items:center;flex:none}
-.chk::before{content:"";width:26px;height:26px;border-radius:8px;border:2px solid var(--mute);background:center/18px no-repeat}
+.chk::before{content:"";width:24px;height:24px;border-radius:50%;border:1.5px solid var(--mute);background:center/18px no-repeat}
 .chk::before,.chk::after{grid-area:1/1}.chk[aria-pressed=true]::before{border-color:var(--btn);background:var(--btn)}
-.chk[aria-pressed=true]::after{content:"";width:7px;height:13px;border:solid var(--onbtn);border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg);z-index:1}
+.chk[aria-pressed=true]::after{content:"";width:6px;height:11px;border:solid var(--onbtn);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);z-index:1}
 .main{flex:1;text-align:left;padding:10px 0;overflow-wrap:anywhere}
 .main b{display:block;font-weight:500}.main small{display:block;font-size:14px;color:var(--mute)}
 .late{color:var(--red)!important;font-weight:500}
 .done b{text-decoration:line-through;color:var(--mute);font-weight:400}
-.amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.who{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none;background:#ffcf33;color:#241536}
-.who.p1{background:var(--roof);color:#fff}
-.who.p2{background:linear-gradient(90deg,#ffcf33 50%,var(--roof) 50%)}
+.amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.who{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;background:var(--p0);color:var(--onp)}
+.who.p1{background:var(--p1)}
+.who.p2{background:linear-gradient(90deg,var(--p0) 50%,var(--p1) 50%)}
+li .ico{color:var(--mute)}
 .lead{display:grid;place-items:center;width:36px;height:44px;margin-left:-6px;flex:none;color:var(--mute)}
 .empty{padding:22px 0;color:var(--mute)}
 .add{display:flex;gap:8px;margin-bottom:12px}
 input,select{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px}
 .btn{background:var(--btn);color:var(--onbtn);border-radius:12px;min-height:48px;padding:0 18px;font-weight:500;flex:none}
 .btn.alt{background:var(--soft);color:var(--ink)}
-.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 8px;padding:2px 16px 6px;scrollbar-width:none}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 8px;padding:2px 20px 6px;scrollbar-width:none}
 .chips button,.seg button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--soft);font-size:15px;font-weight:500}
 .chips [aria-pressed=true],.seg [aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
 .seg{display:flex;gap:4px;background:var(--soft);border-radius:24px;padding:4px;margin-bottom:18px}.seg button{flex:1;padding:0 6px}
-.bal{padding-bottom:18px}.bal strong{display:block;font-size:44px;line-height:1.05;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bal{padding-bottom:18px}.bal strong{display:block;font-size:40px;line-height:1.05;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-.split{display:flex;height:36px;border-radius:10px;overflow:hidden;margin:8px 0 6px;background:var(--soft)}
-.split i:first-child{background:#ffcf33}.split i+i{background:var(--roof)}
-.cat{margin:8px 0 12px}.cat>i{display:block;height:10px;min-width:4px;border-radius:5px;background:var(--roof);margin-top:4px}
+.split{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0 8px;background:var(--soft)}
+.split i:first-child{background:var(--p0)}.split i+i{background:var(--p1)}
+.cat{margin:8px 0 12px}.cat>i{display:block;height:6px;min-width:4px;border-radius:3px;background:var(--p0);margin-top:4px}
 .two{display:flex;justify-content:space-between;gap:12px;font-size:15px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
 .cal span{font-size:13px;color:var(--mute);padding:4px 0}
 .cal button{height:48px;border-radius:12px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1}
-.cal button u{display:flex;gap:3px;height:6px;text-decoration:none}.cal button u i{width:6px;height:6px;border-radius:50%;background:var(--red)}
-.cal .hoy{box-shadow:inset 0 0 0 2px var(--ink);font-weight:700}
-.cal [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:700}.cal [aria-pressed=true] u i{background:currentColor}
+.cal button u{display:flex;gap:3px;height:6px;text-decoration:none}.cal button u i{width:6px;height:6px;border-radius:50%;background:var(--p0)}
+.cal .hoy{box-shadow:inset 0 0 0 1.5px var(--p0);font-weight:600}
+.cal [aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:600}.cal [aria-pressed=true] u i{background:currentColor}
 nav{position:fixed;z-index:5;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav div{max-width:680px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 nav button{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:var(--mute)}
-nav [aria-current]{color:var(--ink);font-weight:700}nav [aria-current] svg{fill:#ffcf33;stroke:light-dark(#241536,#241536)}
-.fab{position:fixed;z-index:4;right:max(16px,calc(50vw - 324px));bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--roof);color:#fff;border-radius:28px;min-height:56px;padding:0 20px 0 16px;display:flex;align-items:center;gap:8px;font-weight:700;box-shadow:0 4px 14px #0004}
+nav [aria-current]{color:var(--ink);font-weight:600}nav [aria-current] svg{fill:var(--sky)}
+.fab{position:fixed;z-index:4;right:max(16px,calc(50vw - 324px));bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--btn);color:var(--onbtn);border-radius:28px;min-height:52px;padding:0 20px 0 16px;display:flex;align-items:center;gap:8px;font-weight:600;box-shadow:0 4px 16px #27332b2e}
 .pad{padding-bottom:72px}
-dialog{border:0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));width:100%;max-width:560px;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);max-height:90dvh;overflow:auto}
-dialog::backdrop{background:#140e2099}
-dialog form{display:grid;gap:14px}dialog h2{margin:0;font-size:24px}
-.quien{display:grid;gap:12px}.quien .btn:not(.alt){justify-content:center}.quien .btn{min-height:68px;display:flex;align-items:center;gap:14px;font-size:20px}
+dialog{border:0;padding:24px 20px calc(20px + env(safe-area-inset-bottom,0px));width:100%;max-width:560px;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);max-height:90dvh;overflow:auto}
+dialog::backdrop{background:#1a221d80}
+dialog form{display:grid;gap:14px}dialog h2{margin:0;font-size:21px}
+.quien{display:grid;gap:12px}.quien .btn:not(.alt){justify-content:center}.quien .btn{min-height:60px;display:flex;align-items:center;gap:14px;font-size:18px}
 label{display:grid;gap:5px;font-size:15px;font-weight:500}label input,label select{font-weight:400}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .err{color:var(--red);font-size:15px}
-#toast,#inst{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:560px;margin:auto;background:#241536;color:#fff;border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;box-shadow:0 0 0 1px #fff3}
-#toast button,#inst button{color:#ffcf33;font-weight:700;min-height:44px;padding:0 10px;flex:none}
+#toast,#inst{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:560px;margin:auto;background:#2f3d34;color:#fff;border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;box-shadow:0 0 0 1px #fff3}
+#toast button,#inst button{color:#c9dcc4;font-weight:600;min-height:44px;padding:0 10px;flex:none}
 #toast{top:auto;width:auto;height:auto;border:0}#toast:not([hidden]){display:flex}
-#inst{position:static;margin:0 0 20px;box-shadow:none}
+#inst{position:static;margin:0 0 24px;box-shadow:none;background:var(--soft);color:var(--ink)}#inst button{color:var(--link)}
 [hidden]{display:none!important}
 .note{font-size:14px;color:var(--mute);margin-top:22px}
 </style>
@@ -222,7 +223,7 @@ const activa=async()=>{if(yo===null)return quien();if(await Notification.request
   await registra(s);if($("#dlg").open)cierra();pinta();toast("Avisos activados en este móvil")}
  catch(e){console.error(e);toast(e.status==404?"Falta preparar los avisos en Supabase":"No se han podido activar. Prueba otra vez.")}};
 const desactiva=async()=>{try{const s=await actual();await pide("/rest/v1/rpc/quitar_aviso",{e:avOn},{t:await sesion()});await s?.unsubscribe();avOn="";try{localStorage.removeItem(AK)}catch{}cierra();pinta();toast("Avisos quitados en este móvil")}catch{toast("No se han podido quitar. Prueba otra vez.")}};
-const ajAvisos=()=>!N_?.casa?"":`<h2 style="font-size:19px">Avisos</h2>`+(activos()?`<p>Este móvil avisa cuando ${esc(yo===null?"la otra persona":nom(1-yo))} hace o apunta algo.</p><button type="button" class="btn alt" data-a="desactiva">Quitar avisos</button>`:!puede()?`<p>${ios&&!instalada?"Para recibir avisos, instala antes la app en la pantalla de inicio y ábrela desde ahí.":"Este navegador no permite avisos."}</p>`:Notification.permission=="denied"?"<p>Los avisos están bloqueados. Permítelos en los ajustes del móvil, en la app Casa o en el navegador.</p>":`<button type="button" class="btn" data-a="activa">Activar avisos en este móvil</button>`);
+const ajAvisos=()=>!N_?.casa?"":`<h2 style="font-size:17px">Avisos</h2>`+(activos()?`<p>Este móvil avisa cuando ${esc(yo===null?"la otra persona":nom(1-yo))} hace o apunta algo.</p><button type="button" class="btn alt" data-a="desactiva">Quitar avisos</button>`:!puede()?`<p>${ios&&!instalada?"Para recibir avisos, instala antes la app en la pantalla de inicio y ábrela desde ahí.":"Este navegador no permite avisos."}</p>`:Notification.permission=="denied"?"<p>Los avisos están bloqueados. Permítelos en los ajustes del móvil, en la app Casa o en el navegador.</p>":`<button type="button" class="btn" data-a="activa">Activar avisos en este móvil</button>`);
 let noAv=false;try{noAv=!!localStorage.getItem("casa-noav")}catch{}
 const pideAvisos=()=>!N_?.casa||noAv||!puede()||activos()||Notification.permission=="denied"||(ios&&!instalada)?"":`<div id="inst"><span>¿Te aviso cuando ${esc(yo===null?"la otra persona":nom(1-yo))} haga algo?</span><span style="display:flex"><button data-a="activa">Activar</button><button data-a="noav" aria-label="Cerrar aviso">${ic("x")}</button></span></div>`;
 
@@ -238,9 +239,9 @@ const V={
 casa(){const h=hoy(),lim=mas(h,7),T=S.tareas.filter(x=>!x.ok&&x.f&&x.f<=h),B=S.facturas.filter(x=>x.f<=h),PL=S.planes.filter(x=>x.f==h);
  const prox=[...S.tareas.filter(x=>!x.ok&&x.f>h&&x.f<=lim).map(x=>["tareas",x]),...S.facturas.filter(x=>x.f>h&&x.f<=lim).map(x=>["facturas",x]),...S.planes.filter(x=>x.f>h&&x.f<=lim).map(x=>["planes",x])].sort((a,b)=>porF(a[1],b[1]));
  const n=[["compra","Compra",S.compra.filter(x=>!x.ok).length,"por comprar"],["tareas","Tareas",T.length,"para hoy"],["gastos","Facturas",S.facturas.filter(x=>x.f<=lim).length,"esta semana"],["calendario","Planes",PL.length,"hoy"]];
- const xy=[[74,92],[190,92],[74,172],[190,172]];
- $("#head").innerHTML=top_(F(h,{weekday:"long",day:"numeric",month:"long"}))+`<svg id="house" viewBox="0 0 360 252"><path d="M-900 252V232H-60Q30 196 90 218t270-6q60 4 100 20h900v20z" fill="light-dark(#f0b400,#2c2046)"/><circle cx="318" cy="34" r="19" fill="light-dark(#fff3c4,#f4effb)"/><path d="M262 22h26v46l-26-20z" fill="light-dark(#b83219,#8f2c18)"/><path d="M54 74h252v178H54z" fill="var(--wall)"/><path d="M54 74h252v12H54z" fill="#24153622"/><path d="M180 4L30 78h300z" fill="var(--roof)"/><path d="M180 4l150 74h-22L180 14z" fill="#0002"/>
- ${n.map(([k,l,c,s],i)=>{const[x,y]=xy[i],on=c>0,q=on?"#241536":"#fff";return`<g role="button" tabindex="0" data-a="ir" data-t="${k}" aria-label="${l}: ${c} ${s}"><rect x="${x-3}" y="${y-3}" width="102" height="74" rx="9" fill="#241536"/><rect x="${x}" y="${y}" width="96" height="68" rx="6" fill="${on?"#ffdc5e":"var(--off)"}"/><text x="${x+48}" y="${y+29}" font-size="27" font-weight="700" fill="${q}">${c}</text><text x="${x+48}" y="${y+45}" font-size="13.5" font-weight="700" fill="${q}">${l}</text><text x="${x+48}" y="${y+60}" font-size="12.5" fill="${q}">${s}</text></g>`}).join("")}</svg>`;
+ const xy=[[74,90],[186,90],[74,166],[186,166]];
+ $("#head").innerHTML=top_(F(h,{weekday:"long",day:"numeric",month:"long"}))+`<svg id="house" viewBox="0 0 360 244"><path d="M-900 244V226H-60Q30 192 90 212t270-6q60 4 100 20h900v18z" fill="var(--hill)"/><path d="M262 26h22v40l-22-14z" fill="var(--roof)"/><path d="M60 72h240v172H60z" fill="var(--wall)"/><path d="M174 9q6-5 12 0l134 62q6 7-3 7H43q-9 0-3-7z" fill="var(--roof)"/>
+ ${n.map(([k,l,c,s],i)=>{const[x,y]=xy[i],on=c>0,q=on?"#27332b":"var(--mute)";return`<g role="button" tabindex="0" data-a="ir" data-t="${k}" aria-label="${l}: ${c} ${s}"><rect x="${x}" y="${y}" width="100" height="68" rx="10" fill="${on?"var(--lit)":"var(--off)"}"/><text x="${x+50}" y="${y+28}" font-size="23" font-weight="500" fill="${q}">${c}</text><text x="${x+50}" y="${y+44}" font-size="13.5" font-weight="600" fill="${q}">${l}</text><text x="${x+50}" y="${y+59}" font-size="12.5" fill="${q}">${s}</text></g>`}).join("")}</svg>`;
  return (instala()||pideAvisos())+`<h2>Hoy</h2>`+ul([...T.sort((a,b)=>(yo!==null&&(a.q==1-yo)-(b.q==1-yo))||porF(a,b)).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
 compra(){$("#head").innerHTML=top_("Compra");const a=S.compra.filter(x=>!x.ok),b=S.compra.filter(x=>x.ok);
  const li=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="compra" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Comprado: ${esc(x.t)}"></button><button class="main" data-a="compra" data-id="${x.id}"><b>${esc(x.t)}</b>${yo!==null&&x.por===1-yo&&!x.ok?`<small>Lo pide ${esc(nom(x.por))}</small>`:""}</button><button class="ico" data-a="borra" data-k="compra" data-id="${x.id}" aria-label="Quitar ${esc(x.t)}">${ic("x")}</button></li>`;
@@ -254,7 +255,7 @@ gastos(){if(grupo&&!S.grupos.some(x=>x.id==grupo))grupo="";const L=delG(),s=sald
  const G=L.filter(g=>!g.liq&&g.f.startsWith(mesG)),t=[0,1].map(q=>G.filter(g=>g.q==q).reduce((a,g)=>a+g.c,0)),T=t[0]+t[1],C={};for(const g of G)C[g.k||"Otros"]=(C[g.k||"Otros"]||0)+g.c;
  const cs=Object.entries(C).sort((a,b)=>b[1]-a[1]),mx=cs[0]?.[1],M=L.map((g,i)=>[g,i]).filter(([g])=>g.f.startsWith(mesG)).sort((a,b)=>a[0].f<b[0].f?1:a[0].f>b[0].f?-1:b[1]-a[1]);
  return seg+`<div class="chips">${[{id:"",t:"Casa"},...S.grupos].map(x=>`<button data-a="grupo" data-v="${x.id}" aria-pressed="${grupo==x.id}">${esc(x.t)}</button>`).join("")}<button data-a="nuevoG">+ Grupo</button></div>
- <div class="row">${s?`<button class="btn" data-a="pago" style="flex:1">Apuntar un pago</button>`:""}${grupo?`<button class="btn alt" data-a="editaG" style="flex:1">Editar grupo</button>`:""}</div>
+ <div class="row">${s?`<button class="btn alt" data-a="pago" style="flex:1">Apuntar un pago</button>`:""}${grupo?`<button class="btn alt" data-a="editaG" style="flex:1">Editar grupo</button>`:""}</div>
  <h2>${F(mesG+"-01",{month:"long",year:"numeric"}).replace(/^./,c=>c.toUpperCase())}<span style="display:flex"><button class="ico" style="color:inherit" data-a="mesG" data-v="-1" aria-label="Mes anterior">${ic("izq")}</button><button class="ico" style="color:inherit" data-a="mesG" data-v="1" aria-label="Mes siguiente">${ic("der")}</button></span></h2>`
  +(T?`<p>Habéis gastado <strong>${eur(T)}</strong></p><div class="split"><i style="width:${t[0]/T*100}%"></i><i style="width:${t[1]/T*100}%"></i></div><p class="two"><span>${esc(nom(0))} ha pagado ${eur(t[0])}</span><span style="text-align:right">${esc(nom(1))} ha pagado ${eur(t[1])}</span></p><h2>En qué</h2>${cs.map(([k,c])=>`<div class="cat"><p class="two"><span>${esc(k)}</span><span class="amt">${eur(c)}</span></p><i style="width:${c/mx*100}%"></i></div>`).join("")}`:"")
  +`<h2>Movimientos</h2>`+ul(M.map(([g])=>`<li>${who(g.q)}<button class="main" data-a="ed" data-k="gastos" data-id="${g.id}" style="padding-left:6px"><b>${esc(g.t)}</b><small>${cuando(g.f)}, ${reparto(g)}</small></button><span class="amt">${eur(g.c)}</span></li>`),"No hay gastos este mes.")+fab("gastos","Gasto")},
@@ -300,7 +301,7 @@ function fgrupo(x){const n=x?S.gastos.filter(g=>g.g==x.id).length:0;abre(`<form 
 function pagar(x){abre(`<form id="fpaga"><h2>Pagar ${esc(x.t)}</h2><p>Se apuntará como gasto a medias de ${eur(x.c)}${x.r?` y la próxima vencerá el ${F(sig(x.f,x.r,x.a),{day:"numeric",month:"long"})}`:""}.</p>${sel("q","Quién la ha pagado",pers(),yo??0)}<button class="btn">Marcar como pagada</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
  $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,k:"Facturas",f:hoy(),...autor()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`,"ha marcado como pagada la factura: "+x.t)}}
 const cod4=c=>c.match(/.{1,4}/g).join("-");
-const nube=()=>!NUBE.url?`<p class="note" style="margin:0">Los datos se guardan solo en este dispositivo.</p>`:N_?.casa?`<h2 style="font-size:19px">Casa compartida</h2><p>Código para entrar desde otro móvil: <strong style="white-space:nowrap">${esc(cod4(N_.codigo))}</strong></p><button type="button" class="btn" data-a="invita">Invitar a ${esc(nom(yo===null?1:1-yo))}</button><p class="note" style="margin:0">${N_.mal?"Sin conexión con la casa. Tus cambios se guardan aquí y se subirán después.":"Guárdalo: también sirve para recuperar los datos si cambias de móvil. Quien lo tenga puede entrar."}</p>`:`<h2 style="font-size:19px">Compartir la casa</h2><button type="button" class="btn" data-a="crea">Crear casa compartida</button><label>O entra con el código de tu pareja<input id="codigo" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"></label><button type="button" class="btn alt" data-a="une">Entrar</button><p class="err" id="err" role="alert" hidden></p><p class="note" style="margin:0">Al entrar en otra casa se sustituye lo que tengas en este móvil.</p>`;
+const nube=()=>!NUBE.url?`<p class="note" style="margin:0">Los datos se guardan solo en este dispositivo.</p>`:N_?.casa?`<h2 style="font-size:17px">Casa compartida</h2><p>Código para entrar desde otro móvil: <strong style="white-space:nowrap">${esc(cod4(N_.codigo))}</strong></p><button type="button" class="btn" data-a="invita">Invitar a ${esc(nom(yo===null?1:1-yo))}</button><p class="note" style="margin:0">${N_.mal?"Sin conexión con la casa. Tus cambios se guardan aquí y se subirán después.":"Guárdalo: también sirve para recuperar los datos si cambias de móvil. Quien lo tenga puede entrar."}</p>`:`<h2 style="font-size:17px">Compartir la casa</h2><button type="button" class="btn" data-a="crea">Crear casa compartida</button><label>O entra con el código de tu pareja<input id="codigo" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"></label><button type="button" class="btn alt" data-a="une">Entrar</button><p class="err" id="err" role="alert" hidden></p><p class="note" style="margin:0">Al entrar en otra casa se sustituye lo que tengas en este móvil.</p>`;
 /* Invitación: el código viaja tras la almohadilla, que el navegador no envía a ningún servidor */
 let inv=(location.hash.match(/^#casa-([0-9a-f]{16})$/i)||[])[1]?.toUpperCase()||"";
 if(inv){try{history.replaceState(null,"",location.pathname)}catch{}if(N_?.codigo==inv)inv=""}
