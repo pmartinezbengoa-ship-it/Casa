@@ -6,4 +6,6 @@ App móvil instalable (PWA) para organizar la casa entre dos: compra, tareas, ga
 - `sw.js`: funcionamiento sin conexión.
 - `manifest.webmanifest` e `icons/`: instalación en el móvil.
 
+- `supabase/`: base de datos (`esquema.sql`, `avisos.sql`) y función `avisos`, que envía las notificaciones (sin "Verify JWT").
+
 Se publica con GitHub Pages desde la rama `main`. No hay que compilar nada.

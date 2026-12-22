@@ -142,20 +142,20 @@ let S=cargar(), tab="casa", modo="gastos", filtro="", mes=hoy().slice(0,7), dia=
 const TIPOS=["compra","tareas","gastos","facturas","planes","grupos"];
 const plano=s=>{const m={nombres:JSON.stringify(["nombres",s.nombres])};for(const t of TIPOS)for(const x of s[t])m[x.id]=JSON.stringify([t,x]);return m};
 const deplano=(m,s)=>{const o={...s};for(const t of TIPOS)o[t]=[];for(const k in m){const[t,x]=JSON.parse(m[k]);if(t=="nombres")o.nombres=x;else o[t].push(x)}return o};
-const cambia=(fn,msg)=>{const a=plano(S),ej=S.ejemplo;fn();const b=plano(S);guardar();pinta();if(msg)toast(msg,()=>{const c=plano(S);for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k]){if(a[k])c[k]=a[k];else delete c[k]}S=deplano(c,{...S,ejemplo:ej});guardar();pinta()})};
+const cambia=(fn,msg,av)=>{const a=plano(S),ej=S.ejemplo;fn();const b=plano(S);guardar();pinta();const n=av&&avisa(av);if(msg)toast(msg,()=>{if(n)noAvises(n);const c=plano(S);for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k]){if(a[k])c[k]=a[k];else delete c[k]}S=deplano(c,{...S,ejemplo:ej});guardar();pinta()})};
 
 /* Casa compartida. La clave publicable puede ser pública: los permisos los pone la base de datos. */
 const NUBE={url:"https://fbpeqvjfunuoazgcpeyz.supabase.co",clave:"sb_publishable_Db46aP3HPRljXcLeKC0sKw_KDsRpAAE"};
 const NK="casa-nube";let N_=null,enCurso=false,otra=false,tp;try{N_=JSON.parse(localStorage.getItem(NK))}catch{}
 const gN=()=>{try{localStorage.setItem(NK,JSON.stringify(N_))}catch{}};
-const pide=async(ruta,cuerpo,o={})=>{const r=await fetch(NUBE.url+ruta,{method:o.m||(cuerpo?"POST":"GET"),headers:{apikey:NUBE.clave,"Content-Type":"application/json",...(o.t?{Authorization:"Bearer "+o.t}:{}),...o.h},body:cuerpo?JSON.stringify(cuerpo):undefined,signal:AbortSignal.timeout?.(10000)});
+const pide=async(ruta,cuerpo,o={})=>{const r=await fetch(NUBE.url+ruta,{keepalive:!!o.k,method:o.m||(cuerpo?"POST":"GET"),headers:{apikey:NUBE.clave,"Content-Type":"application/json",...(o.t?{Authorization:"Bearer "+o.t}:{}),...o.h},body:cuerpo?JSON.stringify(cuerpo):undefined,signal:AbortSignal.timeout?.(10000)});
  const x=await r.text();if(!r.ok)throw Object.assign(new Error(x),{status:r.status});return x?JSON.parse(x):null};
 const sesion=async()=>{if(N_?.t&&N_.exp>Date.now()+6e4)return N_.t;
  const j=N_?.rt?await pide("/auth/v1/token?grant_type=refresh_token",{refresh_token:N_.rt}):await pide("/auth/v1/signup",{data:{}});
  N_={...N_,t:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000};gN();return N_.t};
 const entra=async cod=>{const t=await sesion(),c=await pide("/rest/v1/rpc/"+(cod?"unirse":"crear_casa"),cod?{k:cod}:{},{t});if(!c)return false;
  if(cod){S={...vacio()};N_.base=plano(S)}else{if(S.ejemplo)S={...vacio(),nombres:S.nombres};N_.base={}}
- N_.casa=c.id;N_.codigo=c.codigo;gN();guardar();await sincroniza();return true};
+ N_.casa=c.id;N_.codigo=c.codigo;gN();cola=[];gA();guardar();await sincroniza();reAvisos();return true};
 const pronto=()=>{if(N_?.casa){clearTimeout(tp);tp=setTimeout(sincroniza,400)}};
 async function sincroniza(){if(!N_?.casa||!NUBE.url)return;if(enCurso){otra=true;return}enCurso=true;
  try{const t=await sesion(),ya=plano(S),B=N_.base,sube=[];
@@ -197,6 +197,34 @@ const autor=()=>yo===null?{}:{por:yo};
 const deuda=s=>{const d=s>0?1:0;return s==0?"Estáis en paz":yo===null?`${esc(nom(d))} debe a ${esc(nom(1-d))}`:d==yo?`Le debes a ${esc(nom(1-yo))}`:`${esc(nom(d))} te debe`};
 function quien(){abre(`<div class="quien"><h2>¿Quién eres?</h2><p>Este móvil lo recordará. Puedes cambiarlo en Ajustes.</p>${[0,1].map(q=>`<button class="btn alt" data-a="soy" data-v="${q}">${who(q)}${esc(nom(q))}</button>`).join("")}</div>`)}
 
+/* Avisos al otro móvil. Se juntan durante unos segundos para mandar uno solo; "Deshacer" los retira. */
+const AQ="casa-cola",AK="casa-avisos";let cola=[],ta,avOn="";try{cola=JSON.parse(localStorage.getItem(AQ))||[];avOn=localStorage.getItem(AK)||""}catch{}
+const gA=()=>{try{localStorage.setItem(AQ,JSON.stringify(cola))}catch{}};
+const avisa=a=>{if(!N_?.casa||yo===null)return;const n=uid();cola.push({n,h:Date.now(),...(typeof a=="string"?{t:a}:a)});gA();clearTimeout(ta);ta=setTimeout(manda,10000);return n};
+const noAvises=n=>{cola=cola.filter(x=>x.n!=n);gA()};
+const textos=L=>{const y=nom(yo),add=L.filter(x=>x.add).flatMap(x=>x.add).filter(id=>S.compra.some(c=>c.id==id&&!c.ok)).map(id=>S.compra.find(c=>c.id==id).t.toLowerCase()),r=[];
+ if(L.some(x=>x.compra)&&S.compra.every(c=>c.ok))r.push(y+" ha hecho la compra");
+ if(add.length)r.push(`${y} ha añadido a la compra: ${[...new Set(add)].slice(0,8).join(", ")}${add.length>8?" y más":""}`);
+ for(const x of L)if(x.t)r.push(y+" "+x.t);
+ return r.length>4?[...r.slice(0,3),`Y ${r.length-3} cosas más`]:r};
+async function manda(){clearTimeout(ta);const L=cola.filter(x=>x.h>Date.now()-36e5);cola=[];gA();if(!L.length||!N_?.casa||yo===null)return;const T=textos(L);if(!T.length)return;
+ try{await pide("/functions/v1/avisos",{casa:N_.casa,de:yo,textos:T},{t:await sesion(),k:true})}catch(e){if(!e.status){cola=[...L,...cola];gA()}}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)manda()});addEventListener("online",()=>manda());
+const puede=()=>"PushManager"in self&&"Notification"in self&&"serviceWorker"in navigator&&!enMarco;
+const activos=()=>puede()&&Notification.permission=="granted"&&!!avOn;
+const registra=async s=>{const j=s.toJSON();await pide("/rest/v1/rpc/guardar_aviso",{casa:N_.casa,e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,quien:yo},{t:await sesion()});avOn=j.endpoint;try{localStorage.setItem(AK,avOn)}catch{}};
+const actual=async()=>(await navigator.serviceWorker.ready).pushManager.getSubscription();
+const reAvisos=async()=>{if(activos()&&N_?.casa&&yo!==null)try{const s=await actual();if(s)await registra(s)}catch{}};
+const activa=async()=>{if(yo===null)return quien();if(await Notification.requestPermission()!="granted")return pinta(),toast("El móvil no ha dado permiso para los avisos");
+ try{const w=await navigator.serviceWorker.ready,{clave}=await pide("/functions/v1/avisos",{accion:"clave"},{t:await sesion()});
+  const s=await w.pushManager.getSubscription()||await w.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(clave.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))});
+  await registra(s);if($("#dlg").open)cierra();pinta();toast("Avisos activados en este móvil")}
+ catch(e){console.error(e);toast(e.status==404?"Falta preparar los avisos en Supabase":"No se han podido activar. Prueba otra vez.")}};
+const desactiva=async()=>{try{const s=await actual();await pide("/rest/v1/rpc/quitar_aviso",{e:avOn},{t:await sesion()});await s?.unsubscribe();avOn="";try{localStorage.removeItem(AK)}catch{}cierra();pinta();toast("Avisos quitados en este móvil")}catch{toast("No se han podido quitar. Prueba otra vez.")}};
+const ajAvisos=()=>!N_?.casa?"":`<h2 style="font-size:19px">Avisos</h2>`+(activos()?`<p>Este móvil avisa cuando ${esc(yo===null?"la otra persona":nom(1-yo))} hace o apunta algo.</p><button type="button" class="btn alt" data-a="desactiva">Quitar avisos</button>`:!puede()?`<p>${ios&&!instalada?"Para recibir avisos, instala antes la app en la pantalla de inicio y ábrela desde ahí.":"Este navegador no permite avisos."}</p>`:Notification.permission=="denied"?"<p>Los avisos están bloqueados. Permítelos en los ajustes del móvil, en la app Casa o en el navegador.</p>":`<button type="button" class="btn" data-a="activa">Activar avisos en este móvil</button>`);
+let noAv=false;try{noAv=!!localStorage.getItem("casa-noav")}catch{}
+const pideAvisos=()=>!N_?.casa||noAv||!puede()||activos()||Notification.permission=="denied"||(ios&&!instalada)?"":`<div id="inst"><span>¿Te aviso cuando ${esc(yo===null?"la otra persona":nom(1-yo))} haga algo?</span><span style="display:flex"><button data-a="activa">Activar</button><button data-a="noav" aria-label="Cerrar aviso">${ic("x")}</button></span></div>`;
+
 /* Filas */
 const fT=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="tarea" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Hecha: ${esc(x.t)}"></button><button class="main" data-a="ed" data-k="tareas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${!x.ok&&x.f&&x.f<hoy()?"late":""}">${[x.f?cuando(x.f):"Sin fecha",x.r?REP[x.r].toLowerCase():"",x.ok&&x.hp!=null?"hecha por "+esc(nom(x.hp)):""].filter(Boolean).join(", ")}</small></button>${who(x.q)}</li>`;
 const fF=x=>`<li><span class="lead">${ic("factura")}</span><button class="main" data-a="ed" data-k="facturas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${x.f<hoy()?"late":""}">${x.f<hoy()?"Venció: ":"Vence: "}${cuando(x.f).toLowerCase()}, ${eur(x.c)}</small></button><button class="link" data-a="pagar" data-id="${x.id}">Pagar</button></li>`;
@@ -212,7 +240,7 @@ casa(){const h=hoy(),lim=mas(h,7),T=S.tareas.filter(x=>!x.ok&&x.f&&x.f<=h),B=S.f
  const xy=[[74,92],[190,92],[74,172],[190,172]];
  $("#head").innerHTML=top_(F(h,{weekday:"long",day:"numeric",month:"long"}))+`<svg id="house" viewBox="0 0 360 252"><path d="M-900 252V232H-60Q30 196 90 218t270-6q60 4 100 20h900v20z" fill="light-dark(#f0b400,#2c2046)"/><circle cx="318" cy="34" r="19" fill="light-dark(#fff3c4,#f4effb)"/><path d="M262 22h26v46l-26-20z" fill="light-dark(#b83219,#8f2c18)"/><path d="M54 74h252v178H54z" fill="var(--wall)"/><path d="M54 74h252v12H54z" fill="#24153622"/><path d="M180 4L30 78h300z" fill="var(--roof)"/><path d="M180 4l150 74h-22L180 14z" fill="#0002"/>
  ${n.map(([k,l,c,s],i)=>{const[x,y]=xy[i],on=c>0,q=on?"#241536":"#fff";return`<g role="button" tabindex="0" data-a="ir" data-t="${k}" aria-label="${l}: ${c} ${s}"><rect x="${x-3}" y="${y-3}" width="102" height="74" rx="9" fill="#241536"/><rect x="${x}" y="${y}" width="96" height="68" rx="6" fill="${on?"#ffdc5e":"var(--off)"}"/><text x="${x+48}" y="${y+29}" font-size="27" font-weight="700" fill="${q}">${c}</text><text x="${x+48}" y="${y+45}" font-size="13.5" font-weight="700" fill="${q}">${l}</text><text x="${x+48}" y="${y+60}" font-size="12.5" fill="${q}">${s}</text></g>`}).join("")}</svg>`;
- return instala()+`<h2>Hoy</h2>`+ul([...T.sort((a,b)=>(yo!==null&&(a.q==1-yo)-(b.q==1-yo))||porF(a,b)).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
+ return (instala()||pideAvisos())+`<h2>Hoy</h2>`+ul([...T.sort((a,b)=>(yo!==null&&(a.q==1-yo)-(b.q==1-yo))||porF(a,b)).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
 compra(){$("#head").innerHTML=top_("Compra");const a=S.compra.filter(x=>!x.ok),b=S.compra.filter(x=>x.ok);
  const li=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="compra" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Comprado: ${esc(x.t)}"></button><button class="main" data-a="compra" data-id="${x.id}"><b>${esc(x.t)}</b>${yo!==null&&x.por===1-yo&&!x.ok?`<small>Lo pide ${esc(nom(x.por))}</small>`:""}</button><button class="ico" data-a="borra" data-k="compra" data-id="${x.id}" aria-label="Quitar ${esc(x.t)}">${ic("x")}</button></li>`;
  return`<form class="add" id="fcompra"><input id="ncompra" placeholder="Añadir, por ejemplo: arroz, aceite" aria-label="Añadir a la compra" autocomplete="off" enterkeyhint="done"><button class="btn">Añadir</button></form><h2>Por comprar</h2>`+ul(a.map(li),"La lista está vacía.")+(b.length?`<h2>En el carro <button data-a="limpia">Quitar comprados</button></h2>${ul(b.map(li))}`:"")},
@@ -261,18 +289,20 @@ function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:yo??0,f:k=="planes"?dia
   if(k!="tareas"&&!o.f)return er("Elige una fecha.");if(o.r&&!o.f)return er("Para repetirla hace falta una fecha.");
   if(o.r&&(o.f!=x.f||!o.a))o.a=dt(o.f).getDate();if(k=="tareas")o.ok=!!x.ok;
   if(k=="planes"){dia=o.f;mes=o.f.slice(0,7)}if(k=="gastos"&&o.f)mesG=o.f.slice(0,7);
-  cierra();cambia(()=>{if(n)S[k].push({...o,id:uid(),...autor()});else S[k]=S[k].map(y=>y.id==x.id?o:y)})}}
+  cierra();cambia(()=>{if(n)S[k].push({...o,id:uid(),...autor()});else S[k]=S[k].map(y=>y.id==x.id?o:y)},"",n&&nuevo(k,o))}}
+const dl=s=>F(s,{weekday:"long",day:"numeric",month:"long"});
+const nuevo=(k,o)=>k=="tareas"?o.q===yo?"":o.q==2?"ha apuntado una tarea para los dos: "+o.t:"te ha apuntado una tarea: "+o.t:k=="gastos"?`ha apuntado un gasto: ${o.t}, ${eur(o.c)}`:k=="facturas"?`ha añadido una factura: ${o.t}, ${eur(o.c)}, vence el ${dl(o.f)}`:`ha añadido un plan: ${o.t}, ${dl(o.f)}${o.h?" a las "+o.h:""}`;
 function pago(){const s=saldo(),q=s>0?1:0;abre(`<form id="fpago"><h2>Apuntar un pago</h2><p>${esc(nom(q))} paga a ${esc(nom(1-q))}. Si es solo una parte, cambia el importe.</p>${inp("c","Importe en euros",num(Math.abs(s)),'inputmode="decimal" autocomplete="off"')}<p class="err" id="err" role="alert" hidden></p><button class="btn">Apuntar</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
- $("#fpago").onsubmit=e=>{e.preventDefault();const c=cents($("#c").value);if(!(c>0)){$("#err").textContent="Escribe un importe válido, por ejemplo 12,50.";$("#err").hidden=false;return}cierra();mesG=hoy().slice(0,7);cambia(()=>S.gastos.push({id:uid(),t:"Pago",c,q,para:1-q,liq:true,g:grupo,f:hoy(),...autor()}),"Pago apuntado")}}
+ $("#fpago").onsubmit=e=>{e.preventDefault();const c=cents($("#c").value);if(!(c>0)){$("#err").textContent="Escribe un importe válido, por ejemplo 12,50.";$("#err").hidden=false;return}cierra();mesG=hoy().slice(0,7);cambia(()=>S.gastos.push({id:uid(),t:"Pago",c,q,para:1-q,liq:true,g:grupo,f:hoy(),...autor()}),"Pago apuntado",`ha apuntado un pago de ${eur(c)} de ${nom(q)} a ${nom(1-q)}`)}}
 function fgrupo(x){const n=x?S.gastos.filter(g=>g.g==x.id).length:0;abre(`<form id="fg"><h2>${x?"Editar":"Nuevo"} grupo</h2>${inp("t","Nombre, por ejemplo: Viaje a Lisboa",x?.t||"",'autocomplete="off" maxlength="40"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button>${x?`<button type="button" class="btn alt" data-a="borraG" style="flex:1">Eliminar${n?` con ${n} ${n==1?"movimiento":"movimientos"}`:""}</button>`:""}</div></form>`);$("#t").focus();
  $("#fg").onsubmit=e=>{e.preventDefault();const t=$("#t").value.trim();if(!t)return;cierra();cambia(()=>{if(x)S.grupos=S.grupos.map(y=>y.id==x.id?{...y,t}:y);else{grupo=uid();S.grupos.push({id:grupo,t})}})}}
 function pagar(x){abre(`<form id="fpaga"><h2>Pagar ${esc(x.t)}</h2><p>Se apuntará como gasto a medias de ${eur(x.c)}${x.r?` y la próxima vencerá el ${F(sig(x.f,x.r,x.a),{day:"numeric",month:"long"})}`:""}.</p>${sel("q","Quién la ha pagado",pers(),yo??0)}<button class="btn">Marcar como pagada</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
- $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,k:"Facturas",f:hoy(),...autor()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`)}}
+ $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,k:"Facturas",f:hoy(),...autor()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`,"ha marcado como pagada la factura: "+x.t)}}
 const cod4=c=>c.match(/.{1,4}/g).join("-");
 const nube=()=>!NUBE.url?`<p class="note" style="margin:0">Los datos se guardan solo en este dispositivo.</p>`:N_?.casa?`<h2 style="font-size:19px">Casa compartida</h2><p>Código para entrar desde otro móvil: <strong style="white-space:nowrap">${esc(cod4(N_.codigo))}</strong></p><p class="note" style="margin:0">${N_.mal?"Sin conexión con la casa. Tus cambios se guardan aquí y se subirán después.":"Guárdalo: también sirve para recuperar los datos si cambias de móvil. Quien lo tenga puede entrar."}</p>`:`<h2 style="font-size:19px">Compartir la casa</h2><button type="button" class="btn" data-a="crea">Crear casa compartida</button><label>O entra con el código de tu pareja<input id="codigo" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"></label><button type="button" class="btn alt" data-a="une">Entrar</button><p class="err" id="err" role="alert" hidden></p><p class="note" style="margin:0">Al entrar en otra casa se sustituye lo que tengas en este móvil.</p>`;
 const conecta=async cod=>{const er=m=>{const e=$("#err");if(e){e.textContent=m;e.hidden=false}},bs=$("#dlg").querySelectorAll("button");bs.forEach(b=>b.disabled=true);
  try{if(await entra(cod)){pinta();ajustes()}else er("Ese código no existe. Revísalo.")}catch(e){er(/anonymous/i.test(e.message)?"Falta activar «Allow anonymous sign-ins» en Supabase.":/PGRST202|PGRST205|42P01/.test(e.message)?"Falta crear las tablas en Supabase.":"No se ha podido conectar. Prueba otra vez.")}bs.forEach(b=>b.disabled=false)};
-function ajustes(){abre(`<form id="faj"><h2>Ajustes</h2><div class="two" style="align-items:center"><span>${yo===null?"Aún no has dicho quién eres":`En este móvil eres <strong>${esc(nom(yo))}</strong>`}</span><button type="button" class="link" data-a="quien">${yo===null?"Elegir":"Cambiar"}</button></div>${inp("n0","Nombre de la primera persona",nom(0),'required maxlength="20"')}${inp("n1","Nombre de la segunda persona",nom(1),'required maxlength="20"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button><button type="button" class="btn alt" data-a="vaciar" style="flex:1">Vaciar la casa</button></div>${nube()}</form>`);
+function ajustes(){abre(`<form id="faj"><h2>Ajustes</h2><div class="two" style="align-items:center"><span>${yo===null?"Aún no has dicho quién eres":`En este móvil eres <strong>${esc(nom(yo))}</strong>`}</span><button type="button" class="link" data-a="quien">${yo===null?"Elegir":"Cambiar"}</button></div>${inp("n0","Nombre de la primera persona",nom(0),'required maxlength="20"')}${inp("n1","Nombre de la segunda persona",nom(1),'required maxlength="20"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button><button type="button" class="btn alt" data-a="vaciar" style="flex:1">Vaciar la casa</button></div>${nube()}${ajAvisos()}</form>`);
  $("#faj").onsubmit=e=>{e.preventDefault();const a=$("#n0").value.trim(),b=$("#n1").value.trim();cierra();cambia(()=>S.nombres=[a||nom(0),b||nom(1)])}}
 
 /* Instalación en el móvil */
@@ -286,25 +316,25 @@ const A={
  ir:d=>{tab=d.t;if(d.t=="gastos"&&d.desde)modo="facturas";pinta();scrollTo(0,0)},
  filtro:d=>{filtro=d.v;pinta()},modo:d=>{modo=d.v;pinta()},dia:d=>{dia=d.v;pinta()},
  mes:d=>{const[a,m]=mes.split("-").map(Number);mes=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);dia=mes==hoy().slice(0,7)?hoy():mes+"-01";pinta()},
- compra:d=>cambia(()=>{const x=S.compra.find(y=>y.id==d.id);x.ok=!x.ok}),
+ compra:d=>cambia(()=>{const x=S.compra.find(y=>y.id==d.id);x.ok=!x.ok},"",!S.compra.find(y=>y.id==d.id).ok&&S.compra.every(y=>y.ok||y.id==d.id)&&{compra:1}),
  limpia:()=>cambia(()=>S.compra=S.compra.filter(x=>!x.ok),"Comprados quitados"),
- tarea:d=>{const x=S.tareas.find(y=>y.id==d.id);if(x.r&&x.f)cambia(()=>{do x.f=sig(x.f,x.r,x.a);while(x.f<=hoy())},`Hecha. Vuelve a tocar: ${cuando(sigTras(x)).toLowerCase()}`);else cambia(()=>{x.ok=!x.ok;if(x.ok&&yo!==null)x.hp=yo;else delete x.hp},x.ok?"":"Tarea hecha")},
+ tarea:d=>{const x=S.tareas.find(y=>y.id==d.id);if(x.r&&x.f)cambia(()=>{do x.f=sig(x.f,x.r,x.a);while(x.f<=hoy())},`Hecha. Vuelve a tocar: ${cuando(sigTras(x)).toLowerCase()}`,"ha hecho: "+x.t);else cambia(()=>{x.ok=!x.ok;if(x.ok&&yo!==null)x.hp=yo;else delete x.hp},x.ok?"":"Tarea hecha",!x.ok&&"ha hecho: "+x.t)},
  ed:d=>{const x=S[d.k].find(y=>y.id==d.id);if(x)ficha(d.k,x)},nuevo:d=>ficha(d.k),
  borra:d=>{if($("#dlg").open)cierra();cambia(()=>S[d.k]=S[d.k].filter(x=>x.id!=d.id),"Eliminado")},
  pagar:d=>pagar(S.facturas.find(x=>x.id==d.id)),
  pago,grupo:d=>{grupo=d.v;pinta()},nuevoG:()=>fgrupo(),editaG:()=>fgrupo(S.grupos.find(x=>x.id==grupo)),
  borraG:()=>{const id=grupo;cierra();grupo="";cambia(()=>{S.grupos=S.grupos.filter(x=>x.id!=id);S.gastos=S.gastos.filter(g=>g.g!=id)},"Grupo eliminado")},
  mesG:d=>{const[a,m]=mesG.split("-").map(Number);mesG=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);pinta()},
- quien,soy:d=>{soy(+d.v);cierra();pinta()},ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
+ quien,soy:d=>{soy(+d.v);cierra();pinta();reAvisos()},activa,desactiva,noav:()=>{noAv=true;try{localStorage.setItem("casa-noav",1)}catch{}pinta()},ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
  instalar:async()=>{const p=prompt_;prompt_=null;await p?.prompt();pinta()},
  noinst:()=>{noInst=true;try{localStorage.setItem("casa-noinst",1)}catch{}pinta()}};
 const sigTras=x=>{let f=x.f;do f=sig(f,x.r,x.a);while(f<=hoy());return f};
 addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b){const d={...b.dataset};if(b.closest("#house"))d.desde=1;A[b.dataset.a](d)}else if(e.target==$("#dlg"))cierra()});
 addEventListener("keydown",e=>{const g=e.target.closest?.("#house g");if(g&&(e.key=="Enter"||e.key==" ")){e.preventDefault();A.ir({t:g.dataset.t,desde:1})}});
-addEventListener("submit",e=>{if(e.target.id!="fcompra")return;e.preventDefault();const v=$("#ncompra").value.split(",").map(t=>t.trim()).filter(Boolean);if(v.length)cambia(()=>{for(const t of v){const y=S.compra.find(x=>x.t.toLowerCase()==t.toLowerCase());if(y){if(y.ok){delete y.por;Object.assign(y,{ok:false},autor())}}else S.compra.push({id:uid(),t,ok:false,...autor()})}});$("#ncompra").focus()});
+addEventListener("submit",e=>{if(e.target.id!="fcompra")return;e.preventDefault();const v=$("#ncompra").value.split(",").map(t=>t.trim()).filter(Boolean);if(v.length){const add=[];cambia(()=>{for(const t of v){const y=S.compra.find(x=>x.t.toLowerCase()==t.toLowerCase());if(y){if(y.ok){delete y.por;Object.assign(y,{ok:false},autor());add.push(y.id)}}else{const id=uid();add.push(id);S.compra.push({id,t,ok:false,...autor()})}}});if(add.length)avisa({add})}$("#ncompra").focus()});
 /* Al volver a la app otro día, refresca las fechas */
 let visto=hoy();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visto!=hoy()){visto=dia=hoy();mes=visto.slice(0,7);if(!$("#dlg").open)pinta()}});
-pinta();sincroniza();if(yo===null)quien();
+pinta();sincroniza();manda();if(yo===null)quien();
 }
 </script>
 </body>
