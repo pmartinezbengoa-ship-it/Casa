@@ -88,6 +88,7 @@ nav [aria-current]{color:var(--ink);font-weight:700}nav [aria-current] svg{fill:
 dialog{border:0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));width:100%;max-width:560px;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);max-height:90dvh;overflow:auto}
 dialog::backdrop{background:#140e2099}
 dialog form{display:grid;gap:14px}dialog h2{margin:0;font-size:24px}
+.quien{display:grid;gap:12px}.quien .btn{min-height:68px;display:flex;align-items:center;gap:14px;font-size:20px}
 label{display:grid;gap:5px;font-size:15px;font-weight:500}label input,label select{font-weight:400}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .err{color:var(--red);font-size:15px}
@@ -189,8 +190,15 @@ const cents=v=>{v=v.replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,
 const num=c=>(c/100).toFixed(2).replace(".",",");
 const reparto=g=>g.liq?"pago a "+esc(nom(1-g.q)):g.para==2?"a medias":g.para==3?`${esc(nom(0))} ${eur(g.p0)}, ${esc(nom(1))} ${eur(g.c-g.p0)}`:"todo de "+esc(nom(g.para));
 
+/* Quién usa este móvil: 0, 1 o null. No sale del dispositivo; lo que se apunta lleva su autor en "por". */
+let yo=null;try{const v=localStorage.getItem("casa-yo");if(v=="0"||v=="1")yo=+v}catch{}
+const soy=q=>{yo=q;try{localStorage.setItem("casa-yo",q)}catch{}};
+const autor=()=>yo===null?{}:{por:yo};
+const deuda=s=>{const d=s>0?1:0;return s==0?"Estáis en paz":yo===null?`${esc(nom(d))} debe a ${esc(nom(1-d))}`:d==yo?`Le debes a ${esc(nom(1-yo))}`:`${esc(nom(d))} te debe`};
+function quien(){abre(`<div class="quien"><h2>¿Quién eres?</h2><p>Este móvil lo recordará. Puedes cambiarlo en Ajustes.</p>${[0,1].map(q=>`<button class="btn alt" data-a="soy" data-v="${q}">${who(q)}${esc(nom(q))}</button>`).join("")}</div>`)}
+
 /* Filas */
-const fT=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="tarea" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Hecha: ${esc(x.t)}"></button><button class="main" data-a="ed" data-k="tareas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${!x.ok&&x.f&&x.f<hoy()?"late":""}">${[x.f?cuando(x.f):"Sin fecha",x.r?REP[x.r].toLowerCase():""].filter(Boolean).join(", ")}</small></button>${who(x.q)}</li>`;
+const fT=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="tarea" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Hecha: ${esc(x.t)}"></button><button class="main" data-a="ed" data-k="tareas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${!x.ok&&x.f&&x.f<hoy()?"late":""}">${[x.f?cuando(x.f):"Sin fecha",x.r?REP[x.r].toLowerCase():"",x.ok&&x.hp!=null?"hecha por "+esc(nom(x.hp)):""].filter(Boolean).join(", ")}</small></button>${who(x.q)}</li>`;
 const fF=x=>`<li><span class="lead">${ic("factura")}</span><button class="main" data-a="ed" data-k="facturas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${x.f<hoy()?"late":""}">${x.f<hoy()?"Venció: ":"Vence: "}${cuando(x.f).toLowerCase()}, ${eur(x.c)}</small></button><button class="link" data-a="pagar" data-id="${x.id}">Pagar</button></li>`;
 const fP=x=>`<li><span class="lead">${ic("calendario")}</span><button class="main" data-a="ed" data-k="planes" data-id="${x.id}"><b>${esc(x.t)}</b><small>${cuando(x.f)}${x.h?", "+esc(x.h):""}</small></button></li>`;
 const fila={tareas:fT,facturas:fF,planes:fP};
@@ -204,14 +212,14 @@ casa(){const h=hoy(),lim=mas(h,7),T=S.tareas.filter(x=>!x.ok&&x.f&&x.f<=h),B=S.f
  const xy=[[74,92],[190,92],[74,172],[190,172]];
  $("#head").innerHTML=top_(F(h,{weekday:"long",day:"numeric",month:"long"}))+`<svg id="house" viewBox="0 0 360 252"><path d="M-900 252V232H-60Q30 196 90 218t270-6q60 4 100 20h900v20z" fill="light-dark(#f0b400,#2c2046)"/><circle cx="318" cy="34" r="19" fill="light-dark(#fff3c4,#f4effb)"/><path d="M262 22h26v46l-26-20z" fill="light-dark(#b83219,#8f2c18)"/><path d="M54 74h252v178H54z" fill="var(--wall)"/><path d="M54 74h252v12H54z" fill="#24153622"/><path d="M180 4L30 78h300z" fill="var(--roof)"/><path d="M180 4l150 74h-22L180 14z" fill="#0002"/>
  ${n.map(([k,l,c,s],i)=>{const[x,y]=xy[i],on=c>0,q=on?"#241536":"#fff";return`<g role="button" tabindex="0" data-a="ir" data-t="${k}" aria-label="${l}: ${c} ${s}"><rect x="${x-3}" y="${y-3}" width="102" height="74" rx="9" fill="#241536"/><rect x="${x}" y="${y}" width="96" height="68" rx="6" fill="${on?"#ffdc5e":"var(--off)"}"/><text x="${x+48}" y="${y+29}" font-size="27" font-weight="700" fill="${q}">${c}</text><text x="${x+48}" y="${y+45}" font-size="13.5" font-weight="700" fill="${q}">${l}</text><text x="${x+48}" y="${y+60}" font-size="12.5" fill="${q}">${s}</text></g>`}).join("")}</svg>`;
- return instala()+`<h2>Hoy</h2>`+ul([...T.sort(porF).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
+ return instala()+`<h2>Hoy</h2>`+ul([...T.sort((a,b)=>(yo!==null&&(a.q==1-yo)-(b.q==1-yo))||porF(a,b)).map(fT),...B.map(fF),...PL.sort(porF).map(fP)],"Nada pendiente para hoy.")+`<h2>Próximos 7 días</h2>`+ul(prox.map(([k,x])=>fila[k](x)),"La semana está despejada.")+(S.ejemplo?`<p class="note">Los datos son de ejemplo. <button class="link" data-a="vaciar">Empezar con la casa vacía</button></p>`:"")},
 compra(){$("#head").innerHTML=top_("Compra");const a=S.compra.filter(x=>!x.ok),b=S.compra.filter(x=>x.ok);
- const li=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="compra" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Comprado: ${esc(x.t)}"></button><button class="main" data-a="compra" data-id="${x.id}"><b>${esc(x.t)}</b></button><button class="ico" data-a="borra" data-k="compra" data-id="${x.id}" aria-label="Quitar ${esc(x.t)}">${ic("x")}</button></li>`;
+ const li=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="compra" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Comprado: ${esc(x.t)}"></button><button class="main" data-a="compra" data-id="${x.id}"><b>${esc(x.t)}</b>${yo!==null&&x.por===1-yo&&!x.ok?`<small>Lo pide ${esc(nom(x.por))}</small>`:""}</button><button class="ico" data-a="borra" data-k="compra" data-id="${x.id}" aria-label="Quitar ${esc(x.t)}">${ic("x")}</button></li>`;
  return`<form class="add" id="fcompra"><input id="ncompra" placeholder="Añadir, por ejemplo: arroz, aceite" aria-label="Añadir a la compra" autocomplete="off" enterkeyhint="done"><button class="btn">Añadir</button></form><h2>Por comprar</h2>`+ul(a.map(li),"La lista está vacía.")+(b.length?`<h2>En el carro <button data-a="limpia">Quitar comprados</button></h2>${ul(b.map(li))}`:"")},
 tareas(){$("#head").innerHTML=top_("Tareas");const ok=x=>filtro===""||x.q==filtro||x.q==2,a=S.tareas.filter(x=>!x.ok&&ok(x)).sort(porF),b=S.tareas.filter(x=>x.ok&&ok(x)).slice(-10).reverse();
- return`<div class="chips">${[["","Todas"],["0",nom(0)],["1",nom(1)]].map(([v,l])=>`<button data-a="filtro" data-v="${v}" aria-pressed="${filtro===v}">${esc(l)}</button>`).join("")}</div>`+ul(a.map(fT),"No hay tareas pendientes.")+(b.length?`<h2>Hechas</h2>${ul(b.map(fT))}`:"")+fab("tareas","Tarea")},
+ return`<div class="chips">${[["","Todas"],...(yo==1?[1,0]:[0,1]).map(q=>[String(q),q===yo?"Las mías":nom(q)])].map(([v,l])=>`<button data-a="filtro" data-v="${v}" aria-pressed="${filtro===v}">${esc(l)}</button>`).join("")}</div>`+ul(a.map(fT),"No hay tareas pendientes.")+(b.length?`<h2>Hechas</h2>${ul(b.map(fT))}`:"")+fab("tareas","Tarea")},
 gastos(){if(grupo&&!S.grupos.some(x=>x.id==grupo))grupo="";const L=delG(),s=saldo(L);
- $("#head").innerHTML=top_(modo=="facturas"?"Facturas":"Gastos")+(modo=="facturas"?"":`<div class="bal"><p>${s==0?"Estáis en paz":`${esc(nom(s>0?1:0))} debe a ${esc(nom(s>0?0:1))}`}</p><strong>${eur(Math.abs(s))}</strong></div>`);
+ $("#head").innerHTML=top_(modo=="facturas"?"Facturas":"Gastos")+(modo=="facturas"?"":`<div class="bal"><p>${deuda(s)}</p><strong>${eur(Math.abs(s))}</strong></div>`);
  const seg=`<div class="seg">${[["gastos","Gastos"],["facturas","Facturas"]].map(([v,l])=>`<button data-a="modo" data-v="${v}" aria-pressed="${modo==v}">${l}</button>`).join("")}</div>`;
  if(modo=="facturas")return seg+ul([...S.facturas].sort(porF).map(fF),"Añade la luz, el agua o internet para que no se os pase ninguna.")+fab("facturas","Factura");
  const G=L.filter(g=>!g.liq&&g.f.startsWith(mesG)),t=[0,1].map(q=>G.filter(g=>g.q==q).reduce((a,g)=>a+g.c,0)),T=t[0]+t[1],C={};for(const g of G)C[g.k||"Otros"]=(C[g.k||"Otros"]||0)+g.c;
@@ -236,7 +244,7 @@ const inp=(id,l,v,x="")=>`<label>${l}<input id="${id}" value="${esc(v)}" ${x}></
 const pers=()=>[[0,nom(0)],[1,nom(1)]], reps=k=>k.map(r=>[r,REP[r]]);
 const N={tareas:["tarea","Qué hay que hacer"],gastos:["gasto","En qué"],facturas:["factura","De qué es"],planes:["plan","Qué plan es"]};
 const abre=h=>{$("#dlg").innerHTML=h;if(!$("#dlg").open)$("#dlg").showModal()}, cierra=()=>$("#dlg").close();
-function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:0,f:k=="planes"?dia:hoy(),r:k=="facturas"?"mes":"",para:2,c:"",h:"",...(k=="gastos"?{g:grupo,k:"Supermercado"}:{})};
+function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:yo??0,f:k=="planes"?dia:hoy(),r:k=="facturas"?"mes":"",para:2,c:"",h:"",...(k=="gastos"?{g:grupo,k:"Supermercado"}:{})};
  const din=inp("c","Importe en euros",x.c===""?"":num(x.c),'inputmode="decimal" autocomplete="off" required');
  const c={tareas:()=>sel("q","Quién la hace",[...pers(),[2,"Los dos"]],x.q)+`<div class="g2">${inp("f","Para cuándo",x.f,'type="date"')}${sel("r","Repetir",reps(["","dia","semana","mes"]),x.r)}</div>`,
  gastos:()=>x.liq?din+`<div class="g2">${sel("q","Quién paga",pers(),x.q)}${inp("f","Fecha",x.f,'type="date" required')}</div>`:din+`<div class="g2">${sel("q","Quién ha pagado",pers(),x.q)}${sel("para","Reparto",[[2,"A medias"],[3,"Otro reparto"],[0,"Todo de "+nom(0)],[1,"Todo de "+nom(1)]],x.para)}</div><div id="pp" ${x.para==3?"":"hidden"}>${inp("p0","Parte de "+esc(nom(0))+", en euros o en %",x.para==3?num(x.p0):"",'autocomplete="off" placeholder="Por ejemplo: 20 o 60%"')}</div><div class="g2">${sel("k","Categoría",CAT.map(c=>[c,c]),x.k||"Otros")}${inp("f","Fecha",x.f,'type="date" required')}</div>`+(S.grupos.length?sel("g","Grupo",[["","Casa"],...S.grupos.map(y=>[y.id,y.t])],x.g||""):""),
@@ -253,18 +261,18 @@ function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:0,f:k=="planes"?dia:hoy
   if(k!="tareas"&&!o.f)return er("Elige una fecha.");if(o.r&&!o.f)return er("Para repetirla hace falta una fecha.");
   if(o.r&&(o.f!=x.f||!o.a))o.a=dt(o.f).getDate();if(k=="tareas")o.ok=!!x.ok;
   if(k=="planes"){dia=o.f;mes=o.f.slice(0,7)}if(k=="gastos"&&o.f)mesG=o.f.slice(0,7);
-  cierra();cambia(()=>{if(n)S[k].push({...o,id:uid()});else S[k]=S[k].map(y=>y.id==x.id?o:y)})}}
+  cierra();cambia(()=>{if(n)S[k].push({...o,id:uid(),...autor()});else S[k]=S[k].map(y=>y.id==x.id?o:y)})}}
 function pago(){const s=saldo(),q=s>0?1:0;abre(`<form id="fpago"><h2>Apuntar un pago</h2><p>${esc(nom(q))} paga a ${esc(nom(1-q))}. Si es solo una parte, cambia el importe.</p>${inp("c","Importe en euros",num(Math.abs(s)),'inputmode="decimal" autocomplete="off"')}<p class="err" id="err" role="alert" hidden></p><button class="btn">Apuntar</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
- $("#fpago").onsubmit=e=>{e.preventDefault();const c=cents($("#c").value);if(!(c>0)){$("#err").textContent="Escribe un importe válido, por ejemplo 12,50.";$("#err").hidden=false;return}cierra();mesG=hoy().slice(0,7);cambia(()=>S.gastos.push({id:uid(),t:"Pago",c,q,para:1-q,liq:true,g:grupo,f:hoy()}),"Pago apuntado")}}
+ $("#fpago").onsubmit=e=>{e.preventDefault();const c=cents($("#c").value);if(!(c>0)){$("#err").textContent="Escribe un importe válido, por ejemplo 12,50.";$("#err").hidden=false;return}cierra();mesG=hoy().slice(0,7);cambia(()=>S.gastos.push({id:uid(),t:"Pago",c,q,para:1-q,liq:true,g:grupo,f:hoy(),...autor()}),"Pago apuntado")}}
 function fgrupo(x){const n=x?S.gastos.filter(g=>g.g==x.id).length:0;abre(`<form id="fg"><h2>${x?"Editar":"Nuevo"} grupo</h2>${inp("t","Nombre, por ejemplo: Viaje a Lisboa",x?.t||"",'autocomplete="off" maxlength="40"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button>${x?`<button type="button" class="btn alt" data-a="borraG" style="flex:1">Eliminar${n?` con ${n} ${n==1?"movimiento":"movimientos"}`:""}</button>`:""}</div></form>`);$("#t").focus();
  $("#fg").onsubmit=e=>{e.preventDefault();const t=$("#t").value.trim();if(!t)return;cierra();cambia(()=>{if(x)S.grupos=S.grupos.map(y=>y.id==x.id?{...y,t}:y);else{grupo=uid();S.grupos.push({id:grupo,t})}})}}
-function pagar(x){abre(`<form id="fpaga"><h2>Pagar ${esc(x.t)}</h2><p>Se apuntará como gasto a medias de ${eur(x.c)}${x.r?` y la próxima vencerá el ${F(sig(x.f,x.r,x.a),{day:"numeric",month:"long"})}`:""}.</p>${sel("q","Quién la ha pagado",pers(),0)}<button class="btn">Marcar como pagada</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
- $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,k:"Facturas",f:hoy()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`)}}
+function pagar(x){abre(`<form id="fpaga"><h2>Pagar ${esc(x.t)}</h2><p>Se apuntará como gasto a medias de ${eur(x.c)}${x.r?` y la próxima vencerá el ${F(sig(x.f,x.r,x.a),{day:"numeric",month:"long"})}`:""}.</p>${sel("q","Quién la ha pagado",pers(),yo??0)}<button class="btn">Marcar como pagada</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
+ $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,k:"Facturas",f:hoy(),...autor()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`)}}
 const cod4=c=>c.match(/.{1,4}/g).join("-");
 const nube=()=>!NUBE.url?`<p class="note" style="margin:0">Los datos se guardan solo en este dispositivo.</p>`:N_?.casa?`<h2 style="font-size:19px">Casa compartida</h2><p>Código para entrar desde otro móvil: <strong style="white-space:nowrap">${esc(cod4(N_.codigo))}</strong></p><p class="note" style="margin:0">${N_.mal?"Sin conexión con la casa. Tus cambios se guardan aquí y se subirán después.":"Guárdalo: también sirve para recuperar los datos si cambias de móvil. Quien lo tenga puede entrar."}</p>`:`<h2 style="font-size:19px">Compartir la casa</h2><button type="button" class="btn" data-a="crea">Crear casa compartida</button><label>O entra con el código de tu pareja<input id="codigo" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"></label><button type="button" class="btn alt" data-a="une">Entrar</button><p class="err" id="err" role="alert" hidden></p><p class="note" style="margin:0">Al entrar en otra casa se sustituye lo que tengas en este móvil.</p>`;
 const conecta=async cod=>{const er=m=>{const e=$("#err");if(e){e.textContent=m;e.hidden=false}},bs=$("#dlg").querySelectorAll("button");bs.forEach(b=>b.disabled=true);
  try{if(await entra(cod)){pinta();ajustes()}else er("Ese código no existe. Revísalo.")}catch(e){er(/anonymous/i.test(e.message)?"Falta activar «Allow anonymous sign-ins» en Supabase.":/PGRST202|PGRST205|42P01/.test(e.message)?"Falta crear las tablas en Supabase.":"No se ha podido conectar. Prueba otra vez.")}bs.forEach(b=>b.disabled=false)};
-function ajustes(){abre(`<form id="faj"><h2>Ajustes</h2>${inp("n0","Nombre de la primera persona",nom(0),'required maxlength="20"')}${inp("n1","Nombre de la segunda persona",nom(1),'required maxlength="20"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button><button type="button" class="btn alt" data-a="vaciar" style="flex:1">Vaciar la casa</button></div>${nube()}</form>`);
+function ajustes(){abre(`<form id="faj"><h2>Ajustes</h2><div class="two" style="align-items:center"><span>${yo===null?"Aún no has dicho quién eres":`En este móvil eres <strong>${esc(nom(yo))}</strong>`}</span><button type="button" class="link" data-a="quien">${yo===null?"Elegir":"Cambiar"}</button></div>${inp("n0","Nombre de la primera persona",nom(0),'required maxlength="20"')}${inp("n1","Nombre de la segunda persona",nom(1),'required maxlength="20"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button><button type="button" class="btn alt" data-a="vaciar" style="flex:1">Vaciar la casa</button></div>${nube()}</form>`);
  $("#faj").onsubmit=e=>{e.preventDefault();const a=$("#n0").value.trim(),b=$("#n1").value.trim();cierra();cambia(()=>S.nombres=[a||nom(0),b||nom(1)])}}
 
 /* Instalación en el móvil */
@@ -280,23 +288,23 @@ const A={
  mes:d=>{const[a,m]=mes.split("-").map(Number);mes=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);dia=mes==hoy().slice(0,7)?hoy():mes+"-01";pinta()},
  compra:d=>cambia(()=>{const x=S.compra.find(y=>y.id==d.id);x.ok=!x.ok}),
  limpia:()=>cambia(()=>S.compra=S.compra.filter(x=>!x.ok),"Comprados quitados"),
- tarea:d=>{const x=S.tareas.find(y=>y.id==d.id);if(x.r&&x.f)cambia(()=>{do x.f=sig(x.f,x.r,x.a);while(x.f<=hoy())},`Hecha. Vuelve a tocar: ${cuando(sigTras(x)).toLowerCase()}`);else cambia(()=>x.ok=!x.ok,x.ok?"":"Tarea hecha")},
+ tarea:d=>{const x=S.tareas.find(y=>y.id==d.id);if(x.r&&x.f)cambia(()=>{do x.f=sig(x.f,x.r,x.a);while(x.f<=hoy())},`Hecha. Vuelve a tocar: ${cuando(sigTras(x)).toLowerCase()}`);else cambia(()=>{x.ok=!x.ok;if(x.ok&&yo!==null)x.hp=yo;else delete x.hp},x.ok?"":"Tarea hecha")},
  ed:d=>{const x=S[d.k].find(y=>y.id==d.id);if(x)ficha(d.k,x)},nuevo:d=>ficha(d.k),
  borra:d=>{if($("#dlg").open)cierra();cambia(()=>S[d.k]=S[d.k].filter(x=>x.id!=d.id),"Eliminado")},
  pagar:d=>pagar(S.facturas.find(x=>x.id==d.id)),
  pago,grupo:d=>{grupo=d.v;pinta()},nuevoG:()=>fgrupo(),editaG:()=>fgrupo(S.grupos.find(x=>x.id==grupo)),
  borraG:()=>{const id=grupo;cierra();grupo="";cambia(()=>{S.grupos=S.grupos.filter(x=>x.id!=id);S.gastos=S.gastos.filter(g=>g.g!=id)},"Grupo eliminado")},
  mesG:d=>{const[a,m]=mesG.split("-").map(Number);mesG=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);pinta()},
- ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
+ quien,soy:d=>{soy(+d.v);cierra();pinta()},ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
  instalar:async()=>{const p=prompt_;prompt_=null;await p?.prompt();pinta()},
  noinst:()=>{noInst=true;try{localStorage.setItem("casa-noinst",1)}catch{}pinta()}};
 const sigTras=x=>{let f=x.f;do f=sig(f,x.r,x.a);while(f<=hoy());return f};
 addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b){const d={...b.dataset};if(b.closest("#house"))d.desde=1;A[b.dataset.a](d)}else if(e.target==$("#dlg"))cierra()});
 addEventListener("keydown",e=>{const g=e.target.closest?.("#house g");if(g&&(e.key=="Enter"||e.key==" ")){e.preventDefault();A.ir({t:g.dataset.t,desde:1})}});
-addEventListener("submit",e=>{if(e.target.id!="fcompra")return;e.preventDefault();const v=$("#ncompra").value.split(",").map(t=>t.trim()).filter(Boolean);if(v.length)cambia(()=>{for(const t of v){const y=S.compra.find(x=>x.t.toLowerCase()==t.toLowerCase());if(y)y.ok=false;else S.compra.push({id:uid(),t,ok:false})}});$("#ncompra").focus()});
+addEventListener("submit",e=>{if(e.target.id!="fcompra")return;e.preventDefault();const v=$("#ncompra").value.split(",").map(t=>t.trim()).filter(Boolean);if(v.length)cambia(()=>{for(const t of v){const y=S.compra.find(x=>x.t.toLowerCase()==t.toLowerCase());if(y){if(y.ok){delete y.por;Object.assign(y,{ok:false},autor())}}else S.compra.push({id:uid(),t,ok:false,...autor()})}});$("#ncompra").focus()});
 /* Al volver a la app otro día, refresca las fechas */
 let visto=hoy();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visto!=hoy()){visto=dia=hoy();mes=visto.slice(0,7);if(!$("#dlg").open)pinta()}});
-pinta();sincroniza();
+pinta();sincroniza();if(yo===null)quien();
 }
 </script>
 </body>
