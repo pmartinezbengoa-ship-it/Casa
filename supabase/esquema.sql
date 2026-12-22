@@ -15,7 +15,7 @@ create table public.miembros (
 create table public.cosas (
   casa_id uuid not null references public.casas on delete cascade,
   id text not null check (length(id) < 80),
-  tipo text not null check (tipo in ('nombres','compra','tareas','gastos','facturas','planes')),
+  tipo text not null check (tipo in ('nombres','compra','tareas','gastos','facturas','planes','grupos')),
   datos jsonb not null check (length(datos::text) < 5000),
   borrado boolean not null default false,
   primary key (casa_id, id)
