@@ -126,14 +126,14 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* Datos. El móvil guarda siempre su copia; si hay casa compartida, sincroniza() la iguala con Supabase. */
 const KEY="casa-v1";
-const vacio=()=>({nombres:["Pedro","Mi pareja"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[],grupos:[]});
+const vacio=()=>({nombres:["Pedro","Pau"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[],grupos:[]});
 const ejemplos=()=>{const h=hoy(),I=o=>({id:uid(),...o});return{...vacio(),ejemplo:true,
  compra:["Leche","Huevos","Tomates","Café","Papel de cocina"].map(t=>I({t,ok:false})).concat(["Pan","Yogures"].map(t=>I({t,ok:true}))),
  tareas:[I({t:"Poner la lavadora",q:0,f:h,r:"",ok:false}),I({t:"Bajar la basura",q:1,f:h,r:"dia",ok:false}),I({t:"Limpiar el baño",q:2,f:mas(h,2),r:"semana",ok:false}),I({t:"Llamar al fontanero",q:0,f:mas(h,-1),r:"",ok:false}),I({t:"Cambiar las sábanas",q:1,f:mas(h,4),r:"semana",ok:false})],
  gastos:[I({t:"Compra semanal",c:6240,q:0,para:2,k:"Supermercado",f:h}),I({t:"Cena fuera",c:4800,q:1,para:2,k:"Restaurantes",f:h}),I({t:"Bombillas",c:1290,q:0,para:2,k:"Hogar",f:h})],
  facturas:[I({t:"Luz",c:5830,f:mas(h,3),r:"mes"}),I({t:"Internet",c:3900,f:mas(h,9),r:"mes"}),I({t:"Seguro del hogar",c:18600,f:mas(h,24),r:"ano"})].map(x=>({...x,a:dt(x.f).getDate()})),
  planes:[I({t:"Cena con amigos",f:h,h:"21:00"}),I({t:"Comida familiar",f:mas(h,3),h:"14:00"}),I({t:"Revisión de la caldera",f:mas(h,6),h:"10:30"})]}};
-const cargar=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return{...vacio(),...s}}catch{}return ejemplos()};
+const cargar=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s){const o={...vacio(),...s};o.nombres=o.nombres.map(n=>n=="Mi pareja"?"Pau":n);return o}}catch{}return ejemplos()};
 const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}pronto()};
 let S=cargar(), tab="casa", modo="gastos", filtro="", mes=hoy().slice(0,7), dia=hoy(), grupo="", mesG=hoy().slice(0,7), tt;
 
@@ -175,7 +175,9 @@ const repinta=()=>{const i=$("#ncompra"),v=i?.value,f=document.activeElement==i;
 setInterval(()=>{if(!document.hidden)sincroniza()},8000);addEventListener("online",()=>sincroniza());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sincroniza()});
 const toast=(m,undo)=>{const t=$("#toast");t.innerHTML=`<span>${esc(m)}</span>${undo?'<button>Deshacer</button>':""}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000);if(undo)t.querySelector("button").onclick=()=>{t.hidden=true;undo()}};
 const nom=q=>q==2?"Los dos":S.nombres[q];
-const who=q=>`<span class="who p${q}" role="img" aria-label="${esc(nom(q))}">${q==2?"":esc((nom(q)[0]||"?").toUpperCase())}</span>`;
+/* Si los dos empiezan igual (Pedro y Pau), dos letras para distinguirlos */
+const ini=q=>{const[a,b]=S.nombres.map(n=>n.toUpperCase());return a[0]==b[0]?nom(q)[0].toUpperCase()+(nom(q)[1]||""):nom(q)[0].toUpperCase()};
+const who=q=>`<span class="who p${q}" role="img" aria-label="${esc(nom(q))}">${q==2?"":esc(ini(q))}</span>`;
 const porF=(a,b)=>(a.f||"9")<(b.f||"9")?-1:(a.f||"9")>(b.f||"9")?1:(a.h||"")<(b.h||"")?-1:1;
 /* Positivo: la persona 1 le debe a la persona 0 */
 const CAT=["Supermercado","Hogar","Facturas","Restaurantes","Transporte","Ocio","Viajes","Otros"];
