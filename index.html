@@ -71,6 +71,7 @@ input,select{width:100%;min-height:48px;border:1.5px solid var(--line);border-ra
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .split{display:flex;height:36px;border-radius:10px;overflow:hidden;margin:8px 0 6px;background:var(--soft)}
 .split i:first-child{background:#ffcf33}.split i+i{background:var(--roof)}
+.cat{margin:8px 0 12px}.cat>i{display:block;height:10px;min-width:4px;border-radius:5px;background:var(--roof);margin-top:4px}
 .two{display:flex;justify-content:space-between;gap:12px;font-size:15px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
 .cal span{font-size:13px;color:var(--mute);padding:4px 0}
@@ -125,19 +126,19 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* Datos. El móvil guarda siempre su copia; si hay casa compartida, sincroniza() la iguala con Supabase. */
 const KEY="casa-v1";
-const vacio=()=>({nombres:["Pedro","Mi pareja"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[]});
+const vacio=()=>({nombres:["Pedro","Mi pareja"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[],grupos:[]});
 const ejemplos=()=>{const h=hoy(),I=o=>({id:uid(),...o});return{...vacio(),ejemplo:true,
  compra:["Leche","Huevos","Tomates","Café","Papel de cocina"].map(t=>I({t,ok:false})).concat(["Pan","Yogures"].map(t=>I({t,ok:true}))),
  tareas:[I({t:"Poner la lavadora",q:0,f:h,r:"",ok:false}),I({t:"Bajar la basura",q:1,f:h,r:"dia",ok:false}),I({t:"Limpiar el baño",q:2,f:mas(h,2),r:"semana",ok:false}),I({t:"Llamar al fontanero",q:0,f:mas(h,-1),r:"",ok:false}),I({t:"Cambiar las sábanas",q:1,f:mas(h,4),r:"semana",ok:false})],
- gastos:[I({t:"Supermercado",c:6240,q:0,para:2,f:h}),I({t:"Cena fuera",c:4800,q:1,para:2,f:h}),I({t:"Bombillas",c:1290,q:0,para:2,f:h})],
+ gastos:[I({t:"Compra semanal",c:6240,q:0,para:2,k:"Supermercado",f:h}),I({t:"Cena fuera",c:4800,q:1,para:2,k:"Restaurantes",f:h}),I({t:"Bombillas",c:1290,q:0,para:2,k:"Hogar",f:h})],
  facturas:[I({t:"Luz",c:5830,f:mas(h,3),r:"mes"}),I({t:"Internet",c:3900,f:mas(h,9),r:"mes"}),I({t:"Seguro del hogar",c:18600,f:mas(h,24),r:"ano"})].map(x=>({...x,a:dt(x.f).getDate()})),
  planes:[I({t:"Cena con amigos",f:h,h:"21:00"}),I({t:"Comida familiar",f:mas(h,3),h:"14:00"}),I({t:"Revisión de la caldera",f:mas(h,6),h:"10:30"})]}};
 const cargar=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return{...vacio(),...s}}catch{}return ejemplos()};
 const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}pronto()};
-let S=cargar(), tab="casa", modo="gastos", filtro="", mes=hoy().slice(0,7), dia=hoy(), tt;
+let S=cargar(), tab="casa", modo="gastos", filtro="", mes=hoy().slice(0,7), dia=hoy(), grupo="", mesG=hoy().slice(0,7), tt;
 
 /* Estado como mapa id -> fila: sirve para comparar, sincronizar y deshacer sin pisar lo del otro móvil */
-const TIPOS=["compra","tareas","gastos","facturas","planes"];
+const TIPOS=["compra","tareas","gastos","facturas","planes","grupos"];
 const plano=s=>{const m={nombres:JSON.stringify(["nombres",s.nombres])};for(const t of TIPOS)for(const x of s[t])m[x.id]=JSON.stringify([t,x]);return m};
 const deplano=(m,s)=>{const o={...s};for(const t of TIPOS)o[t]=[];for(const k in m){const[t,x]=JSON.parse(m[k]);if(t=="nombres")o.nombres=x;else o[t].push(x)}return o};
 const cambia=(fn,msg)=>{const a=plano(S),ej=S.ejemplo;fn();const b=plano(S);guardar();pinta();if(msg)toast(msg,()=>{const c=plano(S);for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k]){if(a[k])c[k]=a[k];else delete c[k]}S=deplano(c,{...S,ejemplo:ej});guardar();pinta()})};
@@ -177,7 +178,14 @@ const nom=q=>q==2?"Los dos":S.nombres[q];
 const who=q=>`<span class="who p${q}" role="img" aria-label="${esc(nom(q))}">${q==2?"":esc((nom(q)[0]||"?").toUpperCase())}</span>`;
 const porF=(a,b)=>(a.f||"9")<(b.f||"9")?-1:(a.f||"9")>(b.f||"9")?1:(a.h||"")<(b.h||"")?-1:1;
 /* Positivo: la persona 1 le debe a la persona 0 */
-const saldo=()=>Math.round(S.gastos.reduce((s,g)=>g.para==g.q?s:s+(g.q==0?1:-1)*(g.para==2?g.c/2:g.c),0));
+const CAT=["Supermercado","Hogar","Facturas","Restaurantes","Transporte","Ocio","Viajes","Otros"];
+/* para: 2 a medias, 0 o 1 todo de esa persona, 3 reparto propio con p0 = céntimos que tocan a la persona 0 */
+const parte0=g=>g.para==2?g.c/2:g.para==0?g.c:g.para==1?0:g.p0;
+const delG=()=>S.gastos.filter(g=>(g.g||"")==grupo);
+const saldo=(L=delG())=>Math.round(L.reduce((s,g)=>s+(g.q==0?g.c:0)-parte0(g),0));
+const cents=v=>{v=v.replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return/^\d+(\.\d+)?$/.test(v)?Math.round(v*100):NaN};
+const num=c=>(c/100).toFixed(2).replace(".",",");
+const reparto=g=>g.liq?"pago a "+esc(nom(1-g.q)):g.para==2?"a medias":g.para==3?`${esc(nom(0))} ${eur(g.p0)}, ${esc(nom(1))} ${eur(g.c-g.p0)}`:"todo de "+esc(nom(g.para));
 
 /* Filas */
 const fT=x=>`<li class="${x.ok?"done":""}"><button class="chk" data-a="tarea" data-id="${x.id}" aria-pressed="${x.ok}" aria-label="Hecha: ${esc(x.t)}"></button><button class="main" data-a="ed" data-k="tareas" data-id="${x.id}"><b>${esc(x.t)}</b><small class="${!x.ok&&x.f&&x.f<hoy()?"late":""}">${[x.f?cuando(x.f):"Sin fecha",x.r?REP[x.r].toLowerCase():""].filter(Boolean).join(", ")}</small></button>${who(x.q)}</li>`;
@@ -200,11 +208,17 @@ compra(){$("#head").innerHTML=top_("Compra");const a=S.compra.filter(x=>!x.ok),b
  return`<form class="add" id="fcompra"><input id="ncompra" placeholder="Añadir, por ejemplo: arroz, aceite" aria-label="Añadir a la compra" autocomplete="off" enterkeyhint="done"><button class="btn">Añadir</button></form><h2>Por comprar</h2>`+ul(a.map(li),"La lista está vacía.")+(b.length?`<h2>En el carro <button data-a="limpia">Quitar comprados</button></h2>${ul(b.map(li))}`:"")},
 tareas(){$("#head").innerHTML=top_("Tareas");const ok=x=>filtro===""||x.q==filtro||x.q==2,a=S.tareas.filter(x=>!x.ok&&ok(x)).sort(porF),b=S.tareas.filter(x=>x.ok&&ok(x)).slice(-10).reverse();
  return`<div class="chips">${[["","Todas"],["0",nom(0)],["1",nom(1)]].map(([v,l])=>`<button data-a="filtro" data-v="${v}" aria-pressed="${filtro===v}">${esc(l)}</button>`).join("")}</div>`+ul(a.map(fT),"No hay tareas pendientes.")+(b.length?`<h2>Hechas</h2>${ul(b.map(fT))}`:"")+fab("tareas","Tarea")},
-gastos(){const s=saldo(),m=hoy().slice(0,7);$("#head").innerHTML=top_("Gastos")+`<div class="bal"><p>${s==0?"Estáis en paz":`${esc(nom(s>0?1:0))} debe a ${esc(nom(s>0?0:1))}`}</p><strong>${eur(Math.abs(s))}</strong></div>`;
+gastos(){if(grupo&&!S.grupos.some(x=>x.id==grupo))grupo="";const L=delG(),s=saldo(L);
+ $("#head").innerHTML=top_(modo=="facturas"?"Facturas":"Gastos")+(modo=="facturas"?"":`<div class="bal"><p>${s==0?"Estáis en paz":`${esc(nom(s>0?1:0))} debe a ${esc(nom(s>0?0:1))}`}</p><strong>${eur(Math.abs(s))}</strong></div>`);
  const seg=`<div class="seg">${[["gastos","Gastos"],["facturas","Facturas"]].map(([v,l])=>`<button data-a="modo" data-v="${v}" aria-pressed="${modo==v}">${l}</button>`).join("")}</div>`;
  if(modo=="facturas")return seg+ul([...S.facturas].sort(porF).map(fF),"Añade la luz, el agua o internet para que no se os pase ninguna.")+fab("facturas","Factura");
- const G=S.gastos.filter(g=>!g.liq&&g.f.startsWith(m)),t=[0,1].map(q=>G.filter(g=>g.q==q).reduce((a,g)=>a+g.c,0)),T=t[0]+t[1];
- return seg+`<h2>${eur(T)} en ${F(hoy(),{month:"long"})}</h2>`+(T?`<div class="split"><i style="width:${t[0]/T*100}%"></i><i style="width:${t[1]/T*100}%"></i></div><p class="two"><span>${esc(nom(0))}: ${eur(t[0])}</span><span>${esc(nom(1))}: ${eur(t[1])}</span></p>`:"")+(s?`<button class="link" data-a="liquida">Marcar que ya estáis en paz</button>`:"")+`<h2>Movimientos</h2>`+ul([...S.gastos].map((g,i)=>[g,i]).sort((a,b)=>a[0].f<b[0].f?1:a[0].f>b[0].f?-1:b[1]-a[1]).map(([g])=>`<li>${who(g.q)}<button class="main" data-a="ed" data-k="gastos" data-id="${g.id}" style="padding-left:6px"><b>${esc(g.t)}</b><small>${cuando(g.f)}, ${g.liq?"pago entre vosotros":g.para==2?"a medias":"para "+esc(nom(g.para))}</small></button><span class="amt">${eur(g.c)}</span></li>`),"Aún no hay gastos.")+fab("gastos","Gasto")},
+ const G=L.filter(g=>!g.liq&&g.f.startsWith(mesG)),t=[0,1].map(q=>G.filter(g=>g.q==q).reduce((a,g)=>a+g.c,0)),T=t[0]+t[1],C={};for(const g of G)C[g.k||"Otros"]=(C[g.k||"Otros"]||0)+g.c;
+ const cs=Object.entries(C).sort((a,b)=>b[1]-a[1]),mx=cs[0]?.[1],M=L.map((g,i)=>[g,i]).filter(([g])=>g.f.startsWith(mesG)).sort((a,b)=>a[0].f<b[0].f?1:a[0].f>b[0].f?-1:b[1]-a[1]);
+ return seg+`<div class="chips">${[{id:"",t:"Casa"},...S.grupos].map(x=>`<button data-a="grupo" data-v="${x.id}" aria-pressed="${grupo==x.id}">${esc(x.t)}</button>`).join("")}<button data-a="nuevoG">+ Grupo</button></div>
+ <div class="row">${s?`<button class="btn" data-a="pago" style="flex:1">Apuntar un pago</button>`:""}${grupo?`<button class="btn alt" data-a="editaG" style="flex:1">Editar grupo</button>`:""}</div>
+ <h2>${F(mesG+"-01",{month:"long",year:"numeric"}).replace(/^./,c=>c.toUpperCase())}<span style="display:flex"><button class="ico" style="color:inherit" data-a="mesG" data-v="-1" aria-label="Mes anterior">${ic("izq")}</button><button class="ico" style="color:inherit" data-a="mesG" data-v="1" aria-label="Mes siguiente">${ic("der")}</button></span></h2>`
+ +(T?`<p>Habéis gastado <strong>${eur(T)}</strong></p><div class="split"><i style="width:${t[0]/T*100}%"></i><i style="width:${t[1]/T*100}%"></i></div><p class="two"><span>${esc(nom(0))} ha pagado ${eur(t[0])}</span><span style="text-align:right">${esc(nom(1))} ha pagado ${eur(t[1])}</span></p><h2>En qué</h2>${cs.map(([k,c])=>`<div class="cat"><p class="two"><span>${esc(k)}</span><span class="amt">${eur(c)}</span></p><i style="width:${c/mx*100}%"></i></div>`).join("")}`:"")
+ +`<h2>Movimientos</h2>`+ul(M.map(([g])=>`<li>${who(g.q)}<button class="main" data-a="ed" data-k="gastos" data-id="${g.id}" style="padding-left:6px"><b>${esc(g.t)}</b><small>${cuando(g.f)}, ${reparto(g)}</small></button><span class="amt">${eur(g.c)}</span></li>`),"No hay gastos este mes.")+fab("gastos","Gasto")},
 calendario(){const[a,m]=mes.split("-").map(Number),fin=new Date(a,m,0).getDate(),hueco=(new Date(a,m-1,1).getDay()+6)%7,ini=mes+"-01",ult=mes+"-"+fin,D={};
  for(const k of["planes","tareas","facturas"])for(const x of S[k]){if(!x.f||x.ok)continue;let f=x.f,n=0;while(f<=ult&&n++<900){if(f>=ini)(D[f]??=[]).push([k,x,f]);if(!x.r)break;f=sig(f,x.r,x.a)}}
  $("#head").innerHTML=top_(F(ini,{month:"long",year:a==new Date().getFullYear()?undefined:"numeric"}),`<div style="display:flex"><button class="ico" data-a="mes" data-v="-1" aria-label="Mes anterior">${ic("izq")}</button><button class="ico" data-a="mes" data-v="1" aria-label="Mes siguiente">${ic("der")}</button></div>`);
@@ -220,25 +234,30 @@ const inp=(id,l,v,x="")=>`<label>${l}<input id="${id}" value="${esc(v)}" ${x}></
 const pers=()=>[[0,nom(0)],[1,nom(1)]], reps=k=>k.map(r=>[r,REP[r]]);
 const N={tareas:["tarea","Qué hay que hacer"],gastos:["gasto","En qué"],facturas:["factura","De qué es"],planes:["plan","Qué plan es"]};
 const abre=h=>{$("#dlg").innerHTML=h;if(!$("#dlg").open)$("#dlg").showModal()}, cierra=()=>$("#dlg").close();
-function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:0,f:k=="planes"?dia:hoy(),r:k=="facturas"?"mes":"",para:2,c:"",h:""};
- const din=inp("c","Importe en euros",x.c===""?"":(x.c/100).toFixed(2).replace(".",","),'inputmode="decimal" autocomplete="off" required');
+function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:0,f:k=="planes"?dia:hoy(),r:k=="facturas"?"mes":"",para:2,c:"",h:"",...(k=="gastos"?{g:grupo,k:"Supermercado"}:{})};
+ const din=inp("c","Importe en euros",x.c===""?"":num(x.c),'inputmode="decimal" autocomplete="off" required');
  const c={tareas:()=>sel("q","Quién la hace",[...pers(),[2,"Los dos"]],x.q)+`<div class="g2">${inp("f","Para cuándo",x.f,'type="date"')}${sel("r","Repetir",reps(["","dia","semana","mes"]),x.r)}</div>`,
- gastos:()=>din+`<div class="g2">${sel("q","Quién ha pagado",pers(),x.q)}${sel("para","Reparto",[[2,"A medias"],[0,"Todo de "+nom(0)],[1,"Todo de "+nom(1)]],x.para)}</div>`+inp("f","Fecha",x.f,'type="date" required'),
+ gastos:()=>x.liq?din+`<div class="g2">${sel("q","Quién paga",pers(),x.q)}${inp("f","Fecha",x.f,'type="date" required')}</div>`:din+`<div class="g2">${sel("q","Quién ha pagado",pers(),x.q)}${sel("para","Reparto",[[2,"A medias"],[3,"Otro reparto"],[0,"Todo de "+nom(0)],[1,"Todo de "+nom(1)]],x.para)}</div><div id="pp" ${x.para==3?"":"hidden"}>${inp("p0","Parte de "+esc(nom(0))+", en euros o en %",x.para==3?num(x.p0):"",'autocomplete="off" placeholder="Por ejemplo: 20 o 60%"')}</div><div class="g2">${sel("k","Categoría",CAT.map(c=>[c,c]),x.k||"Otros")}${inp("f","Fecha",x.f,'type="date" required')}</div>`+(S.grupos.length?sel("g","Grupo",[["","Casa"],...S.grupos.map(y=>[y.id,y.t])],x.g||""):""),
  facturas:()=>din+`<div class="g2">${inp("f","Vence el",x.f,'type="date" required')}${sel("r","Repetir",reps(["","mes","bimestre","ano"]),x.r)}</div>`,
  planes:()=>`<div class="g2">${inp("f","Día",x.f,'type="date" required')}${inp("h","Hora (opcional)",x.h,'type="time"')}</div>`}[k]();
  const art=k=="gastos"||k=="planes"?"Nuevo":"Nueva";
  abre(`<form id="fficha" novalidate><h2>${n?art:"Editar"} ${N[k][0]}</h2>${inp("t",N[k][1],x.t,'required autocomplete="off"')}${c}<p class="err" id="err" role="alert" hidden></p><button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button>${n?"":`<button type="button" class="btn alt" data-a="borra" data-k="${k}" data-id="${x.id}" style="flex:1">Eliminar</button>`}</div></form>`);
- if(n)$("#t").focus();
+ if(n)$("#t").focus();if($("#para"))$("#para").onchange=e=>$("#pp").hidden=e.target.value!=3;
  $("#fficha").onsubmit=e=>{e.preventDefault();const g=i=>$("#"+i)?.value.trim(),er=m=>{$("#err").textContent=m;$("#err").hidden=false};
   const o={...x,t:g("t")};if(!o.t)return er("Ponle un nombre.");
   for(const i of["f","r","h"])if($("#"+i))o[i]=g(i);for(const i of["q","para"])if($("#"+i))o[i]=+g(i);
-  if($("#c")){let v=g("c").replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");o.c=Math.round(v*100);if(!(o.c>0))return er("Escribe un importe válido, por ejemplo 12,50.")}
+  if($("#c")){o.c=cents(g("c"));if(!(o.c>0))return er("Escribe un importe válido, por ejemplo 12,50.")}
+  if(k=="gastos"){if(o.liq)o.para=1-o.q;else{o.k=g("k");if($("#g"))o.g=g("g");delete o.p0;if(o.para==3){const v=g("p0"),pc=v.endsWith("%");o.p0=pc?Math.round(o.c*cents(v.slice(0,-1))/1e4):cents(v);if(!(o.p0>=0&&o.p0<=o.c))return er(`La parte de ${nom(0)} tiene que estar entre 0 y ${eur(o.c)}.`)}}}
   if(k!="tareas"&&!o.f)return er("Elige una fecha.");if(o.r&&!o.f)return er("Para repetirla hace falta una fecha.");
   if(o.r&&(o.f!=x.f||!o.a))o.a=dt(o.f).getDate();if(k=="tareas")o.ok=!!x.ok;
-  if(k=="planes"){dia=o.f;mes=o.f.slice(0,7)}
+  if(k=="planes"){dia=o.f;mes=o.f.slice(0,7)}if(k=="gastos"&&o.f)mesG=o.f.slice(0,7);
   cierra();cambia(()=>{if(n)S[k].push({...o,id:uid()});else S[k]=S[k].map(y=>y.id==x.id?o:y)})}}
+function pago(){const s=saldo(),q=s>0?1:0;abre(`<form id="fpago"><h2>Apuntar un pago</h2><p>${esc(nom(q))} paga a ${esc(nom(1-q))}. Si es solo una parte, cambia el importe.</p>${inp("c","Importe en euros",num(Math.abs(s)),'inputmode="decimal" autocomplete="off"')}<p class="err" id="err" role="alert" hidden></p><button class="btn">Apuntar</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
+ $("#fpago").onsubmit=e=>{e.preventDefault();const c=cents($("#c").value);if(!(c>0)){$("#err").textContent="Escribe un importe válido, por ejemplo 12,50.";$("#err").hidden=false;return}cierra();mesG=hoy().slice(0,7);cambia(()=>S.gastos.push({id:uid(),t:"Pago",c,q,para:1-q,liq:true,g:grupo,f:hoy()}),"Pago apuntado")}}
+function fgrupo(x){const n=x?S.gastos.filter(g=>g.g==x.id).length:0;abre(`<form id="fg"><h2>${x?"Editar":"Nuevo"} grupo</h2>${inp("t","Nombre, por ejemplo: Viaje a Lisboa",x?.t||"",'autocomplete="off" maxlength="40"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button>${x?`<button type="button" class="btn alt" data-a="borraG" style="flex:1">Eliminar${n?` con ${n} ${n==1?"movimiento":"movimientos"}`:""}</button>`:""}</div></form>`);$("#t").focus();
+ $("#fg").onsubmit=e=>{e.preventDefault();const t=$("#t").value.trim();if(!t)return;cierra();cambia(()=>{if(x)S.grupos=S.grupos.map(y=>y.id==x.id?{...y,t}:y);else{grupo=uid();S.grupos.push({id:grupo,t})}})}}
 function pagar(x){abre(`<form id="fpaga"><h2>Pagar ${esc(x.t)}</h2><p>Se apuntará como gasto a medias de ${eur(x.c)}${x.r?` y la próxima vencerá el ${F(sig(x.f,x.r,x.a),{day:"numeric",month:"long"})}`:""}.</p>${sel("q","Quién la ha pagado",pers(),0)}<button class="btn">Marcar como pagada</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
- $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,f:hoy()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`)}}
+ $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,k:"Facturas",f:hoy()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`)}}
 const cod4=c=>c.match(/.{1,4}/g).join("-");
 const nube=()=>!NUBE.url?`<p class="note" style="margin:0">Los datos se guardan solo en este dispositivo.</p>`:N_?.casa?`<h2 style="font-size:19px">Casa compartida</h2><p>Código para entrar desde otro móvil: <strong style="white-space:nowrap">${esc(cod4(N_.codigo))}</strong></p><p class="note" style="margin:0">${N_.mal?"Sin conexión con la casa. Tus cambios se guardan aquí y se subirán después.":"Guárdalo: también sirve para recuperar los datos si cambias de móvil. Quien lo tenga puede entrar."}</p>`:`<h2 style="font-size:19px">Compartir la casa</h2><button type="button" class="btn" data-a="crea">Crear casa compartida</button><label>O entra con el código de tu pareja<input id="codigo" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"></label><button type="button" class="btn alt" data-a="une">Entrar</button><p class="err" id="err" role="alert" hidden></p><p class="note" style="margin:0">Al entrar en otra casa se sustituye lo que tengas en este móvil.</p>`;
 const conecta=async cod=>{const er=m=>{const e=$("#err");if(e){e.textContent=m;e.hidden=false}},bs=$("#dlg").querySelectorAll("button");bs.forEach(b=>b.disabled=true);
@@ -263,7 +282,9 @@ const A={
  ed:d=>{const x=S[d.k].find(y=>y.id==d.id);if(x)ficha(d.k,x)},nuevo:d=>ficha(d.k),
  borra:d=>{if($("#dlg").open)cierra();cambia(()=>S[d.k]=S[d.k].filter(x=>x.id!=d.id),"Eliminado")},
  pagar:d=>pagar(S.facturas.find(x=>x.id==d.id)),
- liquida:()=>{const s=saldo(),q=s>0?1:0;cambia(()=>S.gastos.push({id:uid(),t:"Cuentas saldadas",c:Math.abs(s),q,para:1-q,liq:true,f:hoy()}),"Estáis en paz")},
+ pago,grupo:d=>{grupo=d.v;pinta()},nuevoG:()=>fgrupo(),editaG:()=>fgrupo(S.grupos.find(x=>x.id==grupo)),
+ borraG:()=>{const id=grupo;cierra();grupo="";cambia(()=>{S.grupos=S.grupos.filter(x=>x.id!=id);S.gastos=S.gastos.filter(g=>g.g!=id)},"Grupo eliminado")},
+ mesG:d=>{const[a,m]=mesG.split("-").map(Number);mesG=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);pinta()},
  ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
  instalar:async()=>{const p=prompt_;prompt_=null;await p?.prompt();pinta()},
  noinst:()=>{noInst=true;try{localStorage.setItem("casa-noinst",1)}catch{}pinta()}};
