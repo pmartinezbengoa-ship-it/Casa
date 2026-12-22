@@ -123,7 +123,7 @@ const sig=(s,r,ancla)=>{if(r=="dia")return mas(s,1);if(r=="semana")return mas(s,
 const eur=c=>(c/100).toLocaleString("es-ES",{style:"currency",currency:"EUR"});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
-/* Datos. Único punto que cambia al pasar a una base compartida: cargar() y guardar(). */
+/* Datos. El móvil guarda siempre su copia; si hay casa compartida, sincroniza() la iguala con Supabase. */
 const KEY="casa-v1";
 const vacio=()=>({nombres:["Pedro","Mi pareja"],ejemplo:false,compra:[],tareas:[],gastos:[],facturas:[],planes:[]});
 const ejemplos=()=>{const h=hoy(),I=o=>({id:uid(),...o});return{...vacio(),ejemplo:true,
@@ -133,10 +133,45 @@ const ejemplos=()=>{const h=hoy(),I=o=>({id:uid(),...o});return{...vacio(),ejemp
  facturas:[I({t:"Luz",c:5830,f:mas(h,3),r:"mes"}),I({t:"Internet",c:3900,f:mas(h,9),r:"mes"}),I({t:"Seguro del hogar",c:18600,f:mas(h,24),r:"ano"})].map(x=>({...x,a:dt(x.f).getDate()})),
  planes:[I({t:"Cena con amigos",f:h,h:"21:00"}),I({t:"Comida familiar",f:mas(h,3),h:"14:00"}),I({t:"Revisión de la caldera",f:mas(h,6),h:"10:30"})]}};
 const cargar=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return{...vacio(),...s}}catch{}return ejemplos()};
-const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}pronto()};
 let S=cargar(), tab="casa", modo="gastos", filtro="", mes=hoy().slice(0,7), dia=hoy(), tt;
 
-const cambia=(fn,msg)=>{const antes=JSON.stringify(S);fn();guardar();pinta();if(msg)toast(msg,()=>{S=JSON.parse(antes);guardar();pinta()})};
+/* Estado como mapa id -> fila: sirve para comparar, sincronizar y deshacer sin pisar lo del otro móvil */
+const TIPOS=["compra","tareas","gastos","facturas","planes"];
+const plano=s=>{const m={nombres:JSON.stringify(["nombres",s.nombres])};for(const t of TIPOS)for(const x of s[t])m[x.id]=JSON.stringify([t,x]);return m};
+const deplano=(m,s)=>{const o={...s};for(const t of TIPOS)o[t]=[];for(const k in m){const[t,x]=JSON.parse(m[k]);if(t=="nombres")o.nombres=x;else o[t].push(x)}return o};
+const cambia=(fn,msg)=>{const a=plano(S),ej=S.ejemplo;fn();const b=plano(S);guardar();pinta();if(msg)toast(msg,()=>{const c=plano(S);for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k]){if(a[k])c[k]=a[k];else delete c[k]}S=deplano(c,{...S,ejemplo:ej});guardar();pinta()})};
+
+/* Casa compartida. La clave publicable puede ser pública: los permisos los pone la base de datos. */
+const NUBE={url:"",clave:""};
+const NK="casa-nube";let N_=null,enCurso=false,otra=false,tp;try{N_=JSON.parse(localStorage.getItem(NK))}catch{}
+const gN=()=>{try{localStorage.setItem(NK,JSON.stringify(N_))}catch{}};
+const pide=async(ruta,cuerpo,o={})=>{const r=await fetch(NUBE.url+ruta,{method:o.m||(cuerpo?"POST":"GET"),headers:{apikey:NUBE.clave,"Content-Type":"application/json",...(o.t?{Authorization:"Bearer "+o.t}:{}),...o.h},body:cuerpo?JSON.stringify(cuerpo):undefined,signal:AbortSignal.timeout?.(10000)});
+ const x=await r.text();if(!r.ok)throw Object.assign(new Error(x),{status:r.status});return x?JSON.parse(x):null};
+const sesion=async()=>{if(N_?.t&&N_.exp>Date.now()+6e4)return N_.t;
+ const j=N_?.rt?await pide("/auth/v1/token?grant_type=refresh_token",{refresh_token:N_.rt}):await pide("/auth/v1/signup",{data:{}});
+ N_={...N_,t:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000};gN();return N_.t};
+const entra=async cod=>{const t=await sesion(),c=await pide("/rest/v1/rpc/"+(cod?"unirse":"crear_casa"),cod?{k:cod}:{},{t});if(!c)return false;
+ if(cod){S={...vacio()};N_.base=plano(S)}else{if(S.ejemplo)S={...vacio(),nombres:S.nombres};N_.base={}}
+ N_.casa=c.id;N_.codigo=c.codigo;gN();guardar();await sincroniza();return true};
+const pronto=()=>{if(N_?.casa){clearTimeout(tp);tp=setTimeout(sincroniza,400)}};
+async function sincroniza(){if(!N_?.casa||!NUBE.url)return;if(enCurso){otra=true;return}enCurso=true;
+ try{const t=await sesion(),ya=plano(S),B=N_.base,sube=[];
+  for(const k in ya)if(ya[k]!==B[k]){const[tipo,datos]=JSON.parse(ya[k]);sube.push({casa_id:N_.casa,id:k,tipo,datos,borrado:false})}
+  for(const k in B)if(!(k in ya)){const[tipo,datos]=JSON.parse(B[k]);sube.push({casa_id:N_.casa,id:k,tipo,datos,borrado:true})}
+  if(sube.length){await pide("/rest/v1/cosas?on_conflict=casa_id,id",sube,{t,h:{Prefer:"resolution=merge-duplicates,return=minimal"}});for(const f of sube)if(f.borrado)delete B[f.id];else B[f.id]=ya[f.id];gN()}
+  const rem=[];for(let d=0;;d+=1000){const p=await pide(`/rest/v1/cosas?select=id,tipo,datos&casa_id=eq.${N_.casa}&borrado=is.false&order=id&limit=1000&offset=${d}`,null,{t});rem.push(...p);if(p.length<1000)break}
+  /* Lo tocado aquí mientras tanto manda y se sube en la siguiente vuelta */
+  const c=plano(S),R={};let cam=false;const igual=(a,b)=>a&&b&&orden(a)===orden(b);
+  for(const f of rem)R[f.id]=JSON.stringify([f.tipo,f.datos]);
+  for(const k of new Set([...Object.keys(R),...Object.keys(B)])){if(c[k]!==B[k])continue;if(k=="nombres"&&!R[k])continue;
+   if(R[k]&&!igual(R[k],c[k])){c[k]=B[k]=R[k];cam=true}else if(!R[k]){delete c[k];delete B[k];cam=true}}
+  gN();if(cam){S=deplano(c,S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}repinta()}
+  N_.mal=0}catch(e){if(N_)N_.mal=e.status||1}
+ enCurso=false;if(otra){otra=false;sincroniza()}}
+const orden=s=>JSON.stringify(JSON.parse(s),(k,v)=>v&&typeof v=="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
+const repinta=()=>{const i=$("#ncompra"),v=i?.value,f=document.activeElement==i;pinta();const j=$("#ncompra");if(i&&j){j.value=v;if(f)j.focus()}};
+setInterval(()=>{if(!document.hidden)sincroniza()},8000);addEventListener("online",()=>sincroniza());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sincroniza()});
 const toast=(m,undo)=>{const t=$("#toast");t.innerHTML=`<span>${esc(m)}</span>${undo?'<button>Deshacer</button>':""}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000);if(undo)t.querySelector("button").onclick=()=>{t.hidden=true;undo()}};
 const nom=q=>q==2?"Los dos":S.nombres[q];
 const who=q=>`<span class="who p${q}" role="img" aria-label="${esc(nom(q))}">${q==2?"":esc((nom(q)[0]||"?").toUpperCase())}</span>`;
@@ -184,7 +219,7 @@ const sel=(id,l,o,v)=>`<label>${l}<select id="${id}">${o.map(([a,b])=>`<option v
 const inp=(id,l,v,x="")=>`<label>${l}<input id="${id}" value="${esc(v)}" ${x}></label>`;
 const pers=()=>[[0,nom(0)],[1,nom(1)]], reps=k=>k.map(r=>[r,REP[r]]);
 const N={tareas:["tarea","Qué hay que hacer"],gastos:["gasto","En qué"],facturas:["factura","De qué es"],planes:["plan","Qué plan es"]};
-const abre=h=>{$("#dlg").innerHTML=h;$("#dlg").showModal()}, cierra=()=>$("#dlg").close();
+const abre=h=>{$("#dlg").innerHTML=h;if(!$("#dlg").open)$("#dlg").showModal()}, cierra=()=>$("#dlg").close();
 function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:0,f:k=="planes"?dia:hoy(),r:k=="facturas"?"mes":"",para:2,c:"",h:""};
  const din=inp("c","Importe en euros",x.c===""?"":(x.c/100).toFixed(2).replace(".",","),'inputmode="decimal" autocomplete="off" required');
  const c={tareas:()=>sel("q","Quién la hace",[...pers(),[2,"Los dos"]],x.q)+`<div class="g2">${inp("f","Para cuándo",x.f,'type="date"')}${sel("r","Repetir",reps(["","dia","semana","mes"]),x.r)}</div>`,
@@ -204,7 +239,11 @@ function ficha(k,x){const n=!x;x??={t:"",q:k=="tareas"?2:0,f:k=="planes"?dia:hoy
   cierra();cambia(()=>{if(n)S[k].push({...o,id:uid()});else S[k]=S[k].map(y=>y.id==x.id?o:y)})}}
 function pagar(x){abre(`<form id="fpaga"><h2>Pagar ${esc(x.t)}</h2><p>Se apuntará como gasto a medias de ${eur(x.c)}${x.r?` y la próxima vencerá el ${F(sig(x.f,x.r,x.a),{day:"numeric",month:"long"})}`:""}.</p>${sel("q","Quién la ha pagado",pers(),0)}<button class="btn">Marcar como pagada</button><button type="button" class="btn alt" data-a="cierra">Cancelar</button></form>`);
  $("#fpaga").onsubmit=e=>{e.preventDefault();const q=+$("#q").value;cierra();cambia(()=>{S.gastos.push({id:uid(),t:x.t,c:x.c,q,para:2,f:hoy()});if(x.r)x.f=sig(x.f,x.r,x.a);else S.facturas=S.facturas.filter(y=>y.id!=x.id)},`${x.t}: pagada`)}}
-function ajustes(){abre(`<form id="faj"><h2>Ajustes</h2>${inp("n0","Nombre de la primera persona",nom(0),'required maxlength="20"')}${inp("n1","Nombre de la segunda persona",nom(1),'required maxlength="20"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button><button type="button" class="btn alt" data-a="vaciar" style="flex:1">Vaciar la casa</button></div><p class="note" style="margin:0">En esta versión los datos se guardan solo en este dispositivo.</p></form>`);
+const cod4=c=>c.match(/.{1,4}/g).join("-");
+const nube=()=>!NUBE.url?`<p class="note" style="margin:0">Los datos se guardan solo en este dispositivo.</p>`:N_?.casa?`<h2 style="font-size:19px">Casa compartida</h2><p>Código para entrar desde otro móvil: <strong style="white-space:nowrap">${esc(cod4(N_.codigo))}</strong></p><p class="note" style="margin:0">${N_.mal?"Sin conexión con la casa. Tus cambios se guardan aquí y se subirán después.":"Guárdalo: también sirve para recuperar los datos si cambias de móvil. Quien lo tenga puede entrar."}</p>`:`<h2 style="font-size:19px">Compartir la casa</h2><button type="button" class="btn" data-a="crea">Crear casa compartida</button><label>O entra con el código de tu pareja<input id="codigo" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"></label><button type="button" class="btn alt" data-a="une">Entrar</button><p class="err" id="err" role="alert" hidden></p><p class="note" style="margin:0">Al entrar en otra casa se sustituye lo que tengas en este móvil.</p>`;
+const conecta=async cod=>{const er=m=>{const e=$("#err");if(e){e.textContent=m;e.hidden=false}},bs=$("#dlg").querySelectorAll("button");bs.forEach(b=>b.disabled=true);
+ try{if(await entra(cod)){pinta();ajustes()}else er("Ese código no existe. Revísalo.")}catch{er("No se ha podido conectar. Prueba otra vez.")}bs.forEach(b=>b.disabled=false)};
+function ajustes(){abre(`<form id="faj"><h2>Ajustes</h2>${inp("n0","Nombre de la primera persona",nom(0),'required maxlength="20"')}${inp("n1","Nombre de la segunda persona",nom(1),'required maxlength="20"')}<button class="btn">Guardar</button><div class="row"><button type="button" class="btn alt" data-a="cierra" style="flex:1">Cancelar</button><button type="button" class="btn alt" data-a="vaciar" style="flex:1">Vaciar la casa</button></div>${nube()}</form>`);
  $("#faj").onsubmit=e=>{e.preventDefault();const a=$("#n0").value.trim(),b=$("#n1").value.trim();cierra();cambia(()=>S.nombres=[a||nom(0),b||nom(1)])}}
 
 /* Instalación en el móvil */
@@ -225,7 +264,7 @@ const A={
  borra:d=>{if($("#dlg").open)cierra();cambia(()=>S[d.k]=S[d.k].filter(x=>x.id!=d.id),"Eliminado")},
  pagar:d=>pagar(S.facturas.find(x=>x.id==d.id)),
  liquida:()=>{const s=saldo(),q=s>0?1:0;cambia(()=>S.gastos.push({id:uid(),t:"Cuentas saldadas",c:Math.abs(s),q,para:1-q,liq:true,f:hoy()}),"Estáis en paz")},
- ajustes,cierra,vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
+ ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
  instalar:async()=>{const p=prompt_;prompt_=null;await p?.prompt();pinta()},
  noinst:()=>{noInst=true;try{localStorage.setItem("casa-noinst",1)}catch{}pinta()}};
 const sigTras=x=>{let f=x.f;do f=sig(f,x.r,x.a);while(f<=hoy());return f};
@@ -234,7 +273,7 @@ addEventListener("keydown",e=>{const g=e.target.closest?.("#house g");if(g&&(e.k
 addEventListener("submit",e=>{if(e.target.id!="fcompra")return;e.preventDefault();const v=$("#ncompra").value.split(",").map(t=>t.trim()).filter(Boolean);if(v.length)cambia(()=>{for(const t of v){const y=S.compra.find(x=>x.t.toLowerCase()==t.toLowerCase());if(y)y.ok=false;else S.compra.push({id:uid(),t,ok:false})}});$("#ncompra").focus()});
 /* Al volver a la app otro día, refresca las fechas */
 let visto=hoy();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visto!=hoy()){visto=dia=hoy();mes=visto.slice(0,7);if(!$("#dlg").open)pinta()}});
-pinta();
+pinta();sincroniza();
 }
 </script>
 </body>
