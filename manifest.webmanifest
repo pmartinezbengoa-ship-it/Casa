@@ -1,2 +1,2 @@
 {"name":"Casa","short_name":"Casa","description":"La casa, organizada entre los dos","lang":"es","start_url":"./","scope":"./","display":"standalone","background_color":"#ffcf33","theme_color":"#ffcf33",
-"icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+"icons":[{"src":"icons/perros-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/perros-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/perros-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
