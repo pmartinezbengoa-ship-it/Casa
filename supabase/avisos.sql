@@ -43,7 +43,7 @@ begin
 end $$;
 create function public.avisos_firma(aud text, firma jsonb) returns void
 language sql security definer set search_path = '' as
-$$ update public.avisos_claves set firmas = firmas || jsonb_build_object(aud, firma) $$;
+$$ update public.avisos_claves set firmas = firmas || jsonb_build_object(aud, firma) where id = 1 $$;
 create function public.avisos_para(u uuid, casa uuid, de int) returns json
 language sql security definer set search_path = '' as $$
   select case when exists (select 1 from public.miembros m where m.casa_id = casa and m.user_id = u)

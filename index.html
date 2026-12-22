@@ -208,7 +208,7 @@ const textos=L=>{const y=nom(yo),add=L.filter(x=>x.add).flatMap(x=>x.add).filter
  for(const x of L)if(x.t)r.push(y+" "+x.t);
  return r.length>4?[...r.slice(0,3),`Y ${r.length-3} cosas más`]:r};
 async function manda(){clearTimeout(ta);const L=cola.filter(x=>x.h>Date.now()-36e5);cola=[];gA();if(!L.length||!N_?.casa||yo===null)return;const T=textos(L);if(!T.length)return;
- try{await pide("/functions/v1/avisos",{casa:N_.casa,de:yo,textos:T},{t:await sesion(),k:true})}catch(e){if(!e.status){cola=[...L,...cola];gA()}}}
+ try{await pide("/functions/v1/clever-action",{casa:N_.casa,de:yo,textos:T},{t:await sesion(),k:true})}catch(e){if(!e.status){cola=[...L,...cola];gA()}}}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)manda()});addEventListener("online",()=>manda());
 const puede=()=>"PushManager"in self&&"Notification"in self&&"serviceWorker"in navigator&&!enMarco;
 const activos=()=>puede()&&Notification.permission=="granted"&&!!avOn;
@@ -216,7 +216,7 @@ const registra=async s=>{const j=s.toJSON();await pide("/rest/v1/rpc/guardar_avi
 const actual=async()=>(await navigator.serviceWorker.ready).pushManager.getSubscription();
 const reAvisos=async()=>{if(activos()&&N_?.casa&&yo!==null)try{const s=await actual();if(s)await registra(s)}catch{}};
 const activa=async()=>{if(yo===null)return quien();if(await Notification.requestPermission()!="granted")return pinta(),toast("El móvil no ha dado permiso para los avisos");
- try{const w=await navigator.serviceWorker.ready,{clave}=await pide("/functions/v1/avisos",{accion:"clave"},{t:await sesion()});
+ try{const w=await navigator.serviceWorker.ready,{clave}=await pide("/functions/v1/clever-action",{accion:"clave"},{t:await sesion()});
   const s=await w.pushManager.getSubscription()||await w.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(clave.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))});
   await registra(s);if($("#dlg").open)cierra();pinta();toast("Avisos activados en este móvil")}
  catch(e){console.error(e);toast(e.status==404?"Falta preparar los avisos en Supabase":"No se han podido activar. Prueba otra vez.")}};
