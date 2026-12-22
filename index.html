@@ -165,7 +165,7 @@ async function sincroniza(){if(!N_?.casa||!NUBE.url)return;if(enCurso){otra=true
   for(const k in ya)if(ya[k]!==B[k]){const[tipo,datos]=JSON.parse(ya[k]);sube.push({casa_id:N_.casa,id:k,tipo,datos,borrado:false})}
   for(const k in B)if(!(k in ya)){const[tipo,datos]=JSON.parse(B[k]);sube.push({casa_id:N_.casa,id:k,tipo,datos,borrado:true})}
   if(sube.length){await pide("/rest/v1/cosas?on_conflict=casa_id,id",sube,{t,h:{Prefer:"resolution=merge-duplicates,return=minimal"}});for(const f of sube)if(f.borrado)delete B[f.id];else B[f.id]=ya[f.id];gN()}
-  const rem=[];for(let d=0;;d+=1000){const p=await pide(`/rest/v1/cosas?select=id,tipo,datos&casa_id=eq.${N_.casa}&borrado=is.false&order=id&limit=1000&offset=${d}`,null,{t});rem.push(...p);if(p.length<1000)break}
+  const rem=[];for(let d=0;;d+=1000){const p=await pide(`/rest/v1/cosas?select=id,tipo,datos&casa_id=eq.${N_.casa}&borrado=is.false&order=id&limit=1000&offset=${d}`,null,{t});rem.push(...p.filter(x=>!x.datos.oculta));if(p.length<1000)break}
   /* Lo tocado aquí mientras tanto manda y se sube en la siguiente vuelta */
   const c=plano(S),R={};let cam=false;const igual=(a,b)=>a&&b&&orden(a)===orden(b);
   for(const f of rem)R[f.id]=JSON.stringify([f.tipo,f.datos]);
@@ -214,17 +214,23 @@ async function manda(){clearTimeout(ta);const L=cola.filter(x=>x.h>Date.now()-36
  try{await pide("/functions/v1/clever-action",{casa:N_.casa,de:yo,textos:T},{t:await sesion(),k:true})}catch(e){if(!e.status){cola=[...L,...cola];gA()}}}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)manda()});addEventListener("online",()=>manda());
 const puede=()=>"PushManager"in self&&"Notification"in self&&"serviceWorker"in navigator&&!enMarco;
-const activos=()=>puede()&&Notification.permission=="granted"&&!!avOn;
+const activos=()=>puede()&&Notification.permission=="granted"&&!!avOn&&avOn!="no";
 const registra=async s=>{const j=s.toJSON();await pide("/rest/v1/rpc/guardar_aviso",{casa:N_.casa,e:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,quien:yo},{t:await sesion()});avOn=j.endpoint;try{localStorage.setItem(AK,avOn)}catch{}};
 const actual=async()=>(await navigator.serviceWorker.ready).pushManager.getSubscription();
-const reAvisos=async()=>{if(activos()&&N_?.casa&&yo!==null)try{const s=await actual();if(s)await registra(s)}catch{}};
+const suscribe=async()=>{const w=await navigator.serviceWorker.ready,{clave}=await pide("/functions/v1/clever-action",{accion:"clave"},{t:await sesion()});
+ return await w.pushManager.getSubscription()||await w.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(clave.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))})};
+/* Al abrir la app: si hay permiso, vuelve a apuntar este móvil, porque la dirección puede caducar o cambiar la casa */
+const reAvisos=async()=>{if(!puede()||Notification.permission!="granted"||!N_?.casa||yo===null||avOn=="no")return;try{const antes=avOn;await registra(await suscribe());if(!antes)pinta()}catch(e){console.error(e)}};
+/* Aviso de prueba por el mismo camino que los de verdad: una tarea oculta para este minuto, que manda el reloj */
+const prueba=async()=>{const b=$('[data-a="prueba"]');if(b)b.disabled=true;try{await registra(await suscribe());const id="prueba-"+yo;
+ await pide("/rest/v1/cosas?on_conflict=casa_id,id",[{casa_id:N_.casa,id,tipo:"tareas",borrado:false,datos:{id,oculta:true,t:"Prueba",p:"Los avisos funcionan en este móvil",q:yo,f:hoy(),h:ahora(),ok:false}}],{t:await sesion(),h:{Prefer:"resolution=merge-duplicates,return=minimal"}});
+ toast("Enviado. Cierra la app: te llegará en un minuto o dos")}catch(e){console.error(e);toast("No se ha podido enviar. Error "+(e.status||"de conexión"))}if(b)b.disabled=false};
 const activa=async()=>{if(yo===null)return quien();if(await Notification.requestPermission()!="granted")return pinta(),toast("El móvil no ha dado permiso para los avisos");
- try{const w=await navigator.serviceWorker.ready,{clave}=await pide("/functions/v1/clever-action",{accion:"clave"},{t:await sesion()});
-  const s=await w.pushManager.getSubscription()||await w.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(clave.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))});
+ try{const s=await suscribe();
   await registra(s);if($("#dlg").open)cierra();pinta();toast("Avisos activados en este móvil")}
  catch(e){console.error(e);toast(e.status==404?"Falta preparar los avisos en Supabase":"No se han podido activar. Prueba otra vez.")}};
-const desactiva=async()=>{try{const s=await actual();await pide("/rest/v1/rpc/quitar_aviso",{e:avOn},{t:await sesion()});await s?.unsubscribe();avOn="";try{localStorage.removeItem(AK)}catch{}cierra();pinta();toast("Avisos quitados en este móvil")}catch{toast("No se han podido quitar. Prueba otra vez.")}};
-const ajAvisos=()=>!N_?.casa?"":`<h2 style="font-size:17px">Avisos</h2>`+(activos()?`<p>Este móvil avisa cuando ${esc(yo===null?"la otra persona":nom(1-yo))} hace o apunta algo.</p><button type="button" class="btn alt" data-a="desactiva">Quitar avisos</button>`:!puede()?`<p>${ios&&!instalada?"Para recibir avisos, instala antes la app en la pantalla de inicio y ábrela desde ahí.":"Este navegador no permite avisos."}</p>`:Notification.permission=="denied"?"<p>Los avisos están bloqueados. Permítelos en los ajustes del móvil, en la app Casa o en el navegador.</p>":`<button type="button" class="btn" data-a="activa">Activar avisos en este móvil</button>`);
+const desactiva=async()=>{try{const s=await actual();await pide("/rest/v1/rpc/quitar_aviso",{e:avOn},{t:await sesion()});await s?.unsubscribe();avOn="no";try{localStorage.setItem(AK,"no")}catch{}cierra();pinta();toast("Avisos quitados en este móvil")}catch{toast("No se han podido quitar. Prueba otra vez.")}};
+const ajAvisos=()=>!N_?.casa?"":`<h2 style="font-size:17px">Avisos</h2>`+(activos()?`<p>Este móvil avisa cuando ${esc(yo===null?"la otra persona":nom(1-yo))} hace o apunta algo, y a la hora de las rutinas.</p><button type="button" class="btn" data-a="prueba">Enviarme un aviso de prueba</button><button type="button" class="btn alt" data-a="desactiva">Quitar avisos</button>`:!puede()?`<p>${ios&&!instalada?"Para recibir avisos, instala antes la app en la pantalla de inicio y ábrela desde ahí.":"Este navegador no permite avisos."}</p>`:Notification.permission=="denied"?"<p>Los avisos están bloqueados. Permítelos en los ajustes del móvil, en la app Casa o en el navegador.</p>":`<button type="button" class="btn" data-a="activa">Activar avisos en este móvil</button>`);
 let noAv=false;try{noAv=!!localStorage.getItem("casa-noav")}catch{}
 const pideAvisos=()=>!N_?.casa||noAv||!puede()||activos()||Notification.permission=="denied"||(ios&&!instalada)?"":`<div id="inst"><span>¿Te aviso cuando ${esc(yo===null?"la otra persona":nom(1-yo))} haga algo?</span><span style="display:flex"><button data-a="activa">Activar</button><button data-a="noav" aria-label="Cerrar aviso">${ic("x")}</button></span></div>`;
 
@@ -353,7 +359,7 @@ const A={
  borraG:()=>{const id=grupo;cierra();grupo="";cambia(()=>{S.grupos=S.grupos.filter(x=>x.id!=id);S.gastos=S.gastos.filter(g=>g.g!=id)},"Grupo eliminado")},
  mesG:d=>{const[a,m]=mesG.split("-").map(Number);mesG=iso(new Date(a,m-1+ +d.v,1)).slice(0,7);pinta()},
  quien,soy:d=>{const nuevo_=yo===null;soy(+d.v);cierra();pinta();reAvisos();if(nuevo_)bienvenida()},
- invita,acepta:d=>{soy(+d.v);conecta(inv,()=>{inv="";dentro()})},noInv:()=>{inv="";cierra();if(yo===null)quien()},copiaInv:()=>copia(cod4(inv),"Código copiado"),sinInst:()=>{abre(`<div class="quien"><h2>¿Quién eres?</h2><p>${sust()}</p>${[0,1].map(q=>`<button class="btn alt" data-a="acepta" data-v="${q}">${who(q)}${esc(nom(q))}</button>`).join("")}<p class="err" id="err" role="alert" hidden></p></div>`)},une1:()=>{const c=$("#codigo").value.trim();if(c)conecta(c,dentro)},activa,desactiva,noav:()=>{noAv=true;try{localStorage.setItem("casa-noav",1)}catch{}pinta()},ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
+ invita,acepta:d=>{soy(+d.v);conecta(inv,()=>{inv="";dentro()})},noInv:()=>{inv="";cierra();if(yo===null)quien()},copiaInv:()=>copia(cod4(inv),"Código copiado"),sinInst:()=>{abre(`<div class="quien"><h2>¿Quién eres?</h2><p>${sust()}</p>${[0,1].map(q=>`<button class="btn alt" data-a="acepta" data-v="${q}">${who(q)}${esc(nom(q))}</button>`).join("")}<p class="err" id="err" role="alert" hidden></p></div>`)},une1:()=>{const c=$("#codigo").value.trim();if(c)conecta(c,dentro)},prueba,activa,desactiva,noav:()=>{noAv=true;try{localStorage.setItem("casa-noav",1)}catch{}pinta()},ajustes,cierra,crea:()=>conecta(),une:()=>{const c=$("#codigo").value.trim();if(c)conecta(c)},vaciar:()=>{if($("#dlg").open)cierra();cambia(()=>S={...vacio(),nombres:S.nombres},"Casa vacía")},
  instalar:async()=>{const p=prompt_;prompt_=null;await p?.prompt();pinta()},
  noinst:()=>{noInst=true;try{localStorage.setItem("casa-noinst",1)}catch{}pinta()}};
 const sigTras=x=>{let f=x.f;do f=sig(f,x.r,x.a);while(f<=hoy());return f};
@@ -368,7 +374,7 @@ let mirado=0;const alDia=async()=>{if(enMarco||document.hidden||Date.now()-mirad
 document.addEventListener("visibilitychange",alDia);setTimeout(alDia,1500);
 /* Al volver a la app otro día, refresca las fechas */
 let visto=hoy();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visto!=hoy()){visto=dia=hoy();mes=visto.slice(0,7);if(!$("#dlg").open)pinta()}});
-pinta();sincroniza();manda();if(inv)invitado();else if(yo===null)quien();
+pinta();sincroniza();manda();reAvisos();if(inv)invitado();else if(yo===null)quien();
 }
 </script>
 </body>
